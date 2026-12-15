@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#4A148C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="عماد باي">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>عماد باي</title>
+<style>
+  :root {
+    --bg: #F3F0F7; --card: #FFFFFF; --ink: #1F1630; --muted: #6E6680; --line: #E4DEEC;
+    --brand: #4A148C; --brand2: #7B1FA2; --ok: #2E7D32; --warn: #E65100; --bad: #C62828; --blue: #1565C0;
+    --r: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", "Geeza Pro", system-ui, sans-serif; font-size: 16px; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  button { font: inherit; border: 0; cursor: pointer; }
+  input, select { font: inherit; }
+  .hidden { display: none !important; }
+
+  /* شاشات الدخول والقفل */
+  .gate { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 28px;
+    background: linear-gradient(160deg, var(--brand) 0%, var(--brand2) 100%); color: #fff; }
+  .gate h1 { font-size: 34px; margin: 0 0 4px; }
+  .gate p { margin: 0 0 22px; opacity: .85; }
+  .gate input { width: 100%; padding: 15px 16px; border-radius: 12px; border: 0; margin-bottom: 12px;
+    font-size: 17px; font-weight: 700; direction: ltr; text-align: left; }
+  .gate .btn { width: 100%; }
+  .gate .err { background: rgba(0,0,0,.25); padding: 10px 14px; border-radius: 10px; margin-bottom: 12px; font-weight: 700; }
+  .lockicon { font-size: 76px; text-align: center; margin-bottom: 10px; }
+
+  .btn { padding: 15px 18px; border-radius: 14px; font-weight: 800; font-size: 17px; background: #fff; color: var(--brand); }
+  .btn.green { background: var(--ok); color: #fff; }
+  .btn.ghost { background: transparent; color: inherit; border: 2px solid currentColor; opacity: .9; }
+  .btn.small { padding: 9px 14px; font-size: 14px; border-radius: 10px; }
+  .btn:disabled { opacity: .45; }
+
+  /* الشاشة الرئيسية */
+  header { position: sticky; top: 0; z-index: 5; background: var(--brand); color: #fff;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 12px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .hrow { display: flex; align-items: center; gap: 8px; }
+  .hrow h2 { margin: 0; font-size: 21px; flex: 1; }
+  .iconbtn { background: rgba(255,255,255,.16); color: #fff; width: 42px; height: 42px; border-radius: 12px; font-size: 19px; }
+  .sync { font-size: 12.5px; opacity: .85; margin-top: 2px; }
+  .sync.stale { color: #FFCC80; opacity: 1; font-weight: 700; }
+  .accs { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+  .accs::-webkit-scrollbar { display: none; }
+  .acc { flex: 0 0 auto; background: rgba(255,255,255,.14); border-radius: 12px; padding: 7px 12px; }
+  .acc b { display: block; font-size: 16px; }
+  .acc span { font-size: 12px; opacity: .85; }
+  .search { margin-top: 10px; position: relative; }
+  .search input { width: 100%; padding: 14px 44px 14px 14px; border-radius: 14px; border: 0; font-size: 17px; font-weight: 700; }
+  .search::before { content: "🔍"; position: absolute; right: 14px; top: 13px; font-size: 18px; }
+
+  main { padding: 12px 12px 90px; }
+  .sect { font-size: 13px; font-weight: 800; color: var(--muted); margin: 14px 4px 8px; }
+  .grp { background: var(--card); border-radius: var(--r); margin-bottom: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(40,20,70,.08); }
+  .grp .nm { padding: 12px 14px 4px; font-weight: 800; font-size: 17px; display: flex; gap: 8px; align-items: center; }
+  .grp .nm .debt { margin-inline-start: auto; font-size: 12.5px; color: var(--bad); background: #FFEBEE; padding: 3px 8px; border-radius: 8px; }
+  .svc { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--line); }
+  .svc:active { background: #F6F1FB; }
+  .svc .tag { font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 8px; background: #EDE7F6; color: var(--brand); white-space: nowrap; }
+  .svc .tag.land { background: #E3F2FD; color: var(--blue); }
+  .svc .num { direction: ltr; font-weight: 700; color: var(--muted); flex: 1; text-align: right; font-variant-numeric: tabular-nums; }
+  .svc .amt { font-weight: 800; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+
+  .op { background: var(--card); border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; display: flex; gap: 10px; align-items: center;
+    box-shadow: 0 1px 3px rgba(40,20,70,.08); }
+  .op .t { flex: 1; }
+  .op .t b { display: block; }
+  .op .t small { color: var(--muted); }
+  .st { font-size: 12px; font-weight: 800; padding: 4px 9px; border-radius: 8px; white-space: nowrap; }
+  .st.pending, .st.local { background: #FFF3E0; color: var(--warn); }
+  .st.applied { background: #E8F5E9; color: var(--ok); }
+  .st.review, .st.error { background: #FFEBEE; color: var(--bad); }
+  .st.cancelled { background: #ECEFF1; color: #607D8B; }
+
+  /* شاشة الدفع (من تحت) */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(20,10,35,.45); z-index: 20; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: var(--bg); border-radius: 22px 22px 0 0;
+    max-height: 94vh; overflow-y: auto; padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); animation: up .22s ease-out; }
+  @keyframes up { from { transform: translateY(40px); opacity: .4 } to { transform: none; opacity: 1 } }
+  .grab { width: 44px; height: 5px; border-radius: 3px; background: #CFC6DB; margin: 4px auto 10px; }
+  .who { font-size: 21px; font-weight: 900; }
+  .who small { display: block; font-size: 14px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+  .numbox { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 10px 12px; margin: 12px 0; }
+  .numbox .n { flex: 1; direction: ltr; text-align: right; font-size: 25px; font-weight: 900; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .copy { background: var(--brand); color: #fff; padding: 10px 14px; border-radius: 11px; font-weight: 800; }
+  .copy.done { background: var(--ok); }
+  .fld { position: relative; margin-bottom: 10px; }
+  .fld input { width: 100%; padding: 18px 16px 18px 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--card);
+    font-size: 24px; font-weight: 900; text-align: left; direction: ltr; font-variant-numeric: tabular-nums; }
+  .fld input:focus { outline: none; border-color: var(--brand2); }
+  .fld label { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: rgba(0,0,0,.38);
+    font-weight: 800; font-size: 16px; pointer-events: none; }
+  .fld.big input { font-size: 30px; padding: 20px 16px; }
+  .row2 { display: flex; gap: 10px; }
+  .row2 .fld { flex: 1; }
+  .result { background: var(--card); border-radius: 14px; padding: 12px 14px; font-weight: 800; line-height: 1.6; margin-bottom: 10px; }
+  .result.ok { color: var(--ok); } .result.warn { color: var(--warn); } .result.bad { color: var(--bad); }
+  .line { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; font-weight: 800; }
+  .line select { flex: 1; border: 0; background: transparent; font-weight: 800; font-size: 16px; }
+  .switch { position: relative; width: 52px; height: 30px; flex: 0 0 auto; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: #CFC6DB; border-radius: 30px; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; width: 24px; height: 24px; top: 3px; right: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--ok); }
+  .switch input:checked + span::after { transform: translateX(-22px); }
+  .line .lbl { flex: 1; }
+  .choices { display: grid; gap: 8px; margin-bottom: 10px; }
+  .choice { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 13px 14px; text-align: right; font-weight: 800; }
+  .choice.on { border-color: var(--brand2); background: #F3E5F5; }
+  .choice small { display: block; color: var(--muted); font-weight: 700; }
+  .actions { display: flex; gap: 10px; margin-top: 6px; }
+  .actions .btn { flex: 1; }
+  .actions .btn.cancel { flex: 0 0 34%; background: #E8E3EF; color: var(--ink); }
+  .toast { position: fixed; left: 16px; right: 16px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 40;
+    background: var(--ok); color: #fff; font-weight: 800; padding: 14px 16px; border-radius: 14px; text-align: center;
+    box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: up .2s ease-out; }
+  .toast.bad { background: var(--bad); }
+  .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; background: var(--card);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tabs button { flex: 1; background: none; padding: 10px 0 12px; font-weight: 800; color: var(--muted); font-size: 14px; }
+  .tabs button b { display: block; font-size: 21px; }
+  .tabs button.on { color: var(--brand); }
+  .badge { background: var(--warn); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; margin-inline-start: 4px; }
+  .settings .item { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; font-weight: 800; }
+  .settings .item .lbl { flex: 1; }
+  .settings .item small { display: block; color: var(--muted); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- إعداد أول مرة (لو الرابط مش متظبط جوه الملف) -->
+<section id="v-setup" class="gate hidden">
+  <h1>⚡ عماد باي</h1>
+  <p>ربط التطبيق بالسحابة (مرة واحدة)</p>
+  <div id="setup-err" class="err hidden"></div>
+  <input id="s-url" placeholder="https://xxxx.supabase.co" autocomplete="off">
+  <input id="s-key" placeholder="anon public key" autocomplete="off">
+  <button class="btn" id="s-save">حفظ</button>
+</section>
+
+<!-- الدخول -->
+<section id="v-login" class="gate hidden">
+  <h1>⚡ عماد باي</h1>
+  <p>ادخل مرة واحدة، وبعد كده بالبصمة</p>
+  <div id="login-err" class="err hidden"></div>
+  <form id="login-form" autocomplete="on">
+    <input id="l-mail" type="email" placeholder="الإيميل" autocomplete="username" inputmode="email">
+    <input id="l-pw" type="password" placeholder="الباسوورد" autocomplete="current-password">
+    <button class="btn" type="submit" id="l-go">دخول</button>
+  </form>
+</section>
+
+<!-- القفل بالبصمة -->
+<section id="v-lock" class="gate hidden">
+  <div class="lockicon">🔒</div>
+  <h1 style="text-align:center">عماد باي</h1>
+  <p style="text-align:center">افتح بالبصمة</p>
+  <div id="lock-err" class="err hidden"></div>
+  <button class="btn" id="lock-go">👆 افتح بالبصمة</button>
+  <button class="btn ghost" id="lock-pw" style="margin-top:12px">الدخول بالباسوورد</button>
+</section>
+
+<!-- التطبيق -->
+<section id="v-app" class="hidden">
+  <header>
+    <div class="hrow">
+      <h2 id="title">⚡ عماد باي</h2>
+      <button class="iconbtn" id="b-refresh" title="تحديث">⟳</button>
+    </div>
+    <div class="sync" id="sync"></div>
+    <div class="accs" id="accs"></div>
+    <div class="search" id="searchbox"><input id="q" type="search" placeholder="اسم العميل أو آخر أرقام الخط" autocomplete="off"></div>
+  </header>
+  <main>
+    <div id="p-lines"></div>
+    <div id="p-ops" class="hidden"></div>
+    <div id="p-more" class="hidden settings"></div>
+  </main>
+  <nav class="tabs">
+    <button id="t-lines" class="on"><b>📶</b>الخطوط</button>
+    <button id="t-ops"><b>🧾</b>العمليات<span id="ops-badge" class="badge hidden"></span></button>
+    <button id="t-more"><b>⚙</b>الإعدادات</button>
+  </nav>
+</section>
+
+<div id="sheet-host"></div>
+<div id="toast-host"></div>
+
+<script>
+"use strict";
+// ======================= الإعداد =======================
+// لو اتكتبوا هنا التطبيق بيفتح على الدخول على طول (من غير شاشة الإعداد)
+const DEFAULT_URL = "https://jhfxewcdonlmmfvfhvju.supabase.co";
+const DEFAULT_KEY = "sb_publishable_EUl31xq65jEVqecszjwBNw_ogS1utLh";
+const LOCK_AFTER_MS = 60 * 1000;     // يقفل بالبصمة لو التطبيق اتساب دقيقة في الخلفية
+const REFRESH_MS = 20 * 1000;
+const STALE_MIN = 30;                // «آخر تحديث من المحل» قديم لو أكتر من نص ساعة
+
+const $ = (id) => document.getElementById(id);
+const LS = {
+  get(k, d = null) { try { const v = localStorage.getItem("ep_" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("ep_" + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem("ep_" + k); } catch (e) {} },
+};
+const cfg = () => ({ url: (LS.get("url") || DEFAULT_URL).replace(/\/+$/, ""), key: LS.get("key") || DEFAULT_KEY });
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (Math.round((+n || 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const r2 = (n) => Math.round((+n || 0) * 100) / 100;
+const toNum = (s) => {
+  if (s === null || s === undefined) return null;
+  const t = String(s).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[٫,]/g, (c) => c === "٫" ? "." : "").trim();
+  if (!t) return null;
+  const v = Number(t);
+  return isFinite(v) ? v : NaN;
+};
+
+// ======================= أسماء عربي (نفس البرنامج) =======================
+function normAr(t) {
+  if (!t) return "";
+  return String(t).replace(/[ً-ٰٟـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+}
+function nameScore(a0, b0) {
+  const a = normAr(a0), b = normAr(b0);
+  if (!a || !b) return 0;
+  if (a === b) return 100;
+  if (a.includes(b) || b.includes(a)) return 80;
+  const ta = a.split(" "), tb = b.split(" ");
+  const sb = new Set(tb); const shared = new Set(ta.filter((x) => sb.has(x))).size;
+  let lead = 0; for (let i = 0; i < Math.min(ta.length, tb.length) && ta[i] === tb[i]; i++) lead++;
+  return (shared >= 2 || lead >= 2) ? 40 + 10 * Math.max(shared, lead) + 5 * lead : 0;
+}
+
+// ======================= معادلة المطلوب (من البرنامج) =======================
+function suggested(st, bill, pricing) {
+  if (!(bill > 0)) return null;
+  const P = pricing || { rules: {}, exceptions: [] };
+  for (const [et, eb, ep] of P.exceptions || []) if (et === st && Math.abs(bill - eb) < 0.005) return +ep;
+  const rule = (P.rules || {})[st];
+  if (!rule) return bill;
+  const tier = rule.tiers.find(([lim]) => lim === null || bill < lim);
+  const fee = tier ? tier[1] : 0, step = rule.round_to;
+  const x = Math.round(((bill + fee) / step) * 1e6) / 1e6;
+  return rule.round_up ? Math.ceil(x) * step : Math.floor(Math.round((Math.round((bill + fee) * 1e6) / 1e6 / step) * 1e6) / 1e6 + 0.5) * step;
+}
+function payMath(bill, req, disc, paid) {
+  const eff = r2(req - disc);
+  if (paid === null) return { collected: 0, debt: eff, profit: r2(eff - bill), eff };
+  if (paid >= eff) return { collected: r2(paid), debt: 0, profit: r2(paid - bill), eff };
+  return { collected: r2(paid), debt: r2(eff - paid), profit: r2(eff - bill), eff };
+}
+
+// ======================= السحابة =======================
+class AuthErr extends Error {}
+const api = {
+  sess: LS.get("sess"),
+  async auth(grant, body) {
+    const { url, key } = cfg();
+    let r;
+    try {
+      r = await fetch(`${url}/auth/v1/token?grant_type=${grant}`, { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch (e) { throw new Error("مفيش نت"); }
+    const js = await r.json().catch(() => ({}));
+    if (!r.ok || !js.access_token) throw new AuthErr(js.error_description || js.msg || ("خطأ " + r.status));
+    this.sess = { access: js.access_token, refresh: js.refresh_token, exp: Date.now() + (js.expires_in || 3600) * 1000 - 60000, email: js.user && js.user.email };
+    LS.set("sess", this.sess);
+  },
+  login(email, pw) { return this.auth("password", { email, password: pw }); },
+  async ensure() {
+    if (!this.sess) throw new AuthErr("مش داخل");
+    if (Date.now() >= this.sess.exp) await this.auth("refresh_token", { refresh_token: this.sess.refresh });
+  },
+  async rest(method, path, body, prefer) {
+    await this.ensure();
+    const { url, key } = cfg();
+    const h = { apikey: key, Authorization: "Bearer " + this.sess.access, "Content-Type": "application/json" };
+    if (prefer) h.Prefer = prefer;
+    let r;
+    try { r = await fetch(`${url}/rest/v1/${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) }); }
+    catch (e) { throw new Error("مفيش نت"); }
+    if (r.status === 401) { this.sess.exp = 0; throw new AuthErr("الجلسة خلصت"); }
+    const txt = await r.text();
+    if (!r.ok) throw new Error("السحابة: " + r.status + " " + txt.slice(0, 120));
+    return txt ? JSON.parse(txt) : null;
+  },
+  logout() { this.sess = null; LS.del("sess"); },
+};
+
+// ======================= البيانات =======================
+const S = {
+  snap: LS.get("snap", null),          // آخر صورة (بتشتغل حتى من غير نت)
+  ops: LS.get("ops", []),              // عملياتي من السحابة (آخر يومين)
+  outbox: LS.get("outbox", []),        // عمليات لسه ما اترفعتش (مفيش نت)
+  tab: "lines",
+  online: true,
+};
+function uuid() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+async function flushOutbox() {
+  if (!S.outbox.length) return;
+  const left = [];
+  for (const op of S.outbox) {
+    try { await api.rest("POST", "ops?on_conflict=id", [op], "resolution=ignore-duplicates,return=minimal"); }
+    catch (e) { if (e instanceof AuthErr) throw e; left.push(op); }
+  }
+  S.outbox = left; LS.set("outbox", left);
+}
+async function refresh(quiet) {
+  try {
+    await flushOutbox();
+    const rows = await api.rest("GET", "snapshot?select=key,data,updated_at");
+    if (rows && rows.length) {
+      const snap = {}; let upd = "";
+      for (const r of rows) { snap[r.key] = r.data; if (r.updated_at > upd) upd = r.updated_at; }
+      snap._updated = (snap.meta && snap.meta.pushed_at) || upd;
+      S.snap = snap; LS.set("snap", snap);
+    }
+    const since = new Date(Date.now() - 3 * 86400000).toISOString();
+    S.ops = await api.rest("GET", `ops?select=*&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc`) || [];
+    LS.set("ops", S.ops);
+    S.online = true;
+  } catch (e) {
+    S.online = false;
+    if (e instanceof AuthErr) { showLogin("الجلسة خلصت — ادخل تاني"); return; }
+    if (!quiet) toast("⚠️ " + e.message, true);
+  }
+  render();
+}
+
+// الرصيد = آخر رصيد من المحل − اللي اتدفع من الموبايل ولسه البرنامج ما سجّلهوش
+function pendingOps() {
+  const cloudPending = S.ops.filter((o) => o.status === "pending" || o.status === "applying");
+  return cloudPending.concat(S.outbox.map((o) => ({ ...o, status: "local" })));
+}
+function accounts() {
+  const accs = (S.snap && S.snap.accounts) || [];
+  const used = {};
+  for (const o of pendingOps()) if (o.kind === "pay_bill") used[o.payload.acc_id] = (used[o.payload.acc_id] || 0) + (+o.payload.bill || 0);
+  return accs.map(([id, name, bal]) => ({ id, name, bal: r2(bal - (used[id] || 0)), held: used[id] || 0 }));
+}
+function ledgerById(id) { return ((S.snap && S.snap.ledger) || []).find((l) => l[0] === id); }
+
+// ======================= الشاشات =======================
+const views = ["v-setup", "v-login", "v-lock", "v-app"];
+function show(v) { for (const x of views) $(x).classList.toggle("hidden", x !== v); }
+function showLogin(msg) {
+  show("v-login");
+  $("login-err").textContent = msg || ""; $("login-err").classList.toggle("hidden", !msg);
+  if (api.sess && api.sess.email) $("l-mail").value = api.sess.email; else if (LS.get("email")) $("l-mail").value = LS.get("email");
+}
+function toast(msg, bad) {
+  const el = document.createElement("div");
+  el.className = "toast" + (bad ? " bad" : ""); el.textContent = msg;
+  $("toast-host").replaceChildren(el);
+  setTimeout(() => el.remove(), bad ? 4000 : 2600);
+}
+function ago(iso) {
+  if (!iso) return "";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return "دلوقتي";
+  if (m < 60) return `من ${m} دقيقة`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `من ${h} ساعة`;
+  return `من ${Math.round(h / 24)} يوم`;
+}
+
+function render() {
+  const sy = $("sync");
+  const upd = S.snap && S.snap._updated;
+  const stale = upd && (Date.now() - new Date(upd).getTime()) > STALE_MIN * 60000;
+  sy.className = "sync" + (stale || !S.online ? " stale" : "");
+  sy.textContent = !S.snap ? "مستني البرنامج يرفع البيانات أول مرة…" :
+    (S.online ? "" : "⚠️ مفيش نت — شغال على آخر نسخة • ") +
+    `آخر تحديث من المحل ${ago(upd)}` + (stale ? " (الكمبيوتر مقفول؟ العمليات هتتسجل أول ما يفتح)" : "");
+  $("accs").innerHTML = accounts().map((a) =>
+    `<div class="acc"><span>${esc(a.name)}</span><b>${fmt(a.bal)}</b></div>`).join("");
+  const nPend = pendingOps().length + S.ops.filter((o) => o.status === "review").length;
+  $("ops-badge").textContent = nPend; $("ops-badge").classList.toggle("hidden", !nPend);
+  $("searchbox").classList.toggle("hidden", S.tab !== "lines");
+  for (const t of ["lines", "ops", "more"]) {
+    $("p-" + t).classList.toggle("hidden", S.tab !== t);
+    $("t-" + t).classList.toggle("on", S.tab === t);
+  }
+  if (S.tab === "lines") renderLines();
+  if (S.tab === "ops") renderOps();
+  if (S.tab === "more") renderMore();
+}
+
+function renderLines() {
+  const host = $("p-lines");
+  const cust = (S.snap && S.snap.customers) || [];
+  if (!cust.length) { host.innerHTML = `<div class="empty">لسه مفيش عملاء.<br>افتح البرنامج على الكمبيوتر وادخل من ⚙ ← 📱 تطبيق الموبايل.</div>`; return; }
+  const q = $("q").value.trim();
+  const qd = q.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  let rows = cust;
+  if (q) {
+    if (/^\d+$/.test(qd)) rows = cust.filter((c) => String(c[3]).endsWith(qd) || String(c[3]).includes(qd));
+    else { const tk = normAr(q).split(" "); rows = cust.filter((c) => tk.every((t) => normAr(c[1]).includes(t))); }
+  }
+  const groups = new Map();
+  for (const c of rows) { const k = normAr(c[1]); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  const order = { "باقة إنترنت WE": 0, "فاتورة أرضي": 1 };
+  const gl = [...groups.values()].map((g) => g.sort((a, b) => (order[a[2]] ?? 9) - (order[b[2]] ?? 9)));
+  gl.sort((a, b) => Math.max(...b.map((c) => c[6] || 0)) - Math.max(...a.map((c) => c[6] || 0)) || Math.max(...b.map((c) => c[0])) - Math.max(...a.map((c) => c[0])));
+  const shown = gl.slice(0, 80);
+  host.innerHTML = (q ? "" : `<div class="sect">آخر اللي دفعوا</div>`) + shown.map((g) => {
+    const led = g[0][5] ? ledgerById(g[0][5]) : null;
+    const debt = led && led[4] > 0.005 ? `<span class="debt">عليه ${fmt(led[4])}</span>` : "";
+    return `<div class="grp"><div class="nm">${esc(g[0][1])}${debt}</div>` + g.map((c) =>
+      `<div class="svc" data-id="${c[0]}"><span class="tag ${c[2] === "فاتورة أرضي" ? "land" : ""}">${c[2] === "فاتورة أرضي" ? "☎️ أرضي" : c[2] === "باقة إنترنت WE" ? "📶 إنترنت" : esc(c[2])}</span>` +
+      `<span class="num">${esc(c[3])}</span><span class="amt">${c[4] ? fmt(c[4]) : ""}</span></div>`).join("") + `</div>`;
+  }).join("") + (gl.length > shown.length ? `<div class="empty">و${gl.length - shown.length} عميل تاني — اكتب في البحث</div>` : "") +
+    (!gl.length ? `<div class="empty">مفيش نتيجة لـ «${esc(q)}»</div>` : "");
+  host.querySelectorAll(".svc").forEach((el) => el.onclick = () => openPay(+el.dataset.id));
+}
+
+const ST_TXT = { local: "⏳ مستني النت", pending: "⏳ مستني الكمبيوتر", applying: "⏳ بيتسجل", applied: "✅ اتسجلت", review: "⚠️ محتاجة مراجعة", error: "❌ ما اتسجلتش", cancelled: "اتلغت" };
+function renderOps() {
+  const host = $("p-ops");
+  const all = S.outbox.map((o) => ({ ...o, status: "local" })).concat(S.ops);
+  if (!all.length) { host.innerHTML = `<div class="empty">مفيش عمليات من الموبايل في آخر 3 أيام.</div>`; return; }
+  host.innerHTML = `<div class="sect">عمليات الموبايل (آخر 3 أيام)</div>` + all.map((o) => {
+    const p = o.payload || {};
+    const when = new Date(o.created_at).toLocaleString("ar-EG", { weekday: "short", hour: "numeric", minute: "2-digit" });
+    const res = o.result && o.result.message && o.status !== "applied" ? `<br><small>${esc(o.result.message)}</small>` : "";
+    const canCancel = o.status === "pending" || o.status === "local";
+    return `<div class="op"><div class="t"><b>${esc(p.name)} — ${fmt(p.bill)}</b><small>${esc(p.s_type || "")} • ${when}` +
+      `${p.paid === null ? " • ما دفعش" : p.paid !== undefined ? " • دفع " + fmt(p.paid) : ""}</small>${res}</div>` +
+      `<span class="st ${o.status}">${ST_TXT[o.status] || o.status}</span>` +
+      (canCancel ? `<button class="btn small" data-cancel="${o.id}" style="background:#ECEFF1;color:#333">إلغاء</button>` : "") + `</div>`;
+  }).join("");
+  host.querySelectorAll("[data-cancel]").forEach((b) => b.onclick = () => cancelOp(b.dataset.cancel));
+}
+async function cancelOp(id) {
+  if (!confirm("تلغي العملية دي؟ (البرنامج مش هيسجلها)")) return;
+  const local = S.outbox.findIndex((o) => o.id === id);
+  if (local >= 0) { S.outbox.splice(local, 1); LS.set("outbox", S.outbox); render(); return; }
+  try {
+    const got = await api.rest("PATCH", `ops?id=eq.${id}&status=eq.pending`, { status: "cancelled" }, "return=representation");
+    toast(got && got.length ? "اتلغت" : "البرنامج سجلها خلاص — عدّلها من الكمبيوتر", !(got && got.length));
+  } catch (e) { toast("⚠️ " + e.message, true); }
+  refresh(true);
+}
+
+function renderMore() {
+  const bio = LS.get("bio");
+  const email = (api.sess && api.sess.email) || LS.get("email") || "";
+  $("p-more").innerHTML = `
+    <div class="item"><div class="lbl">👆 القفل بالبصمة<small>${bio ? "شغال — بيطلب بصمتك كل ما تفتح" : "مقفول"}</small></div>
+      <label class="switch"><input type="checkbox" id="m-bio" ${bio ? "checked" : ""}><span></span></label></div>
+    <div class="item"><div class="lbl">👤 الحساب<small style="direction:ltr;text-align:right">${esc(email)}</small></div>
+      <button class="btn small" id="m-out" style="background:#FFEBEE;color:#C62828">خروج</button></div>
+    <div class="item"><div class="lbl">📲 حطه على الشاشة الرئيسية<small>من قايمة المتصفح (⋮) ← «إضافة إلى الشاشة الرئيسية» / «تثبيت التطبيق»</small></div></div>
+    <div class="item"><div class="lbl">ℹ️ الإصدار<small>${esc((S.snap && S.snap.meta && S.snap.meta.version) || "")} • تطبيق 2026-12-15</small></div></div>`;
+  $("m-bio").onchange = async (e) => {
+    if (e.target.checked) { const ok = await bioEnroll(); e.target.checked = ok; }
+    else { LS.del("bio"); toast("القفل بالبصمة اتقفل"); }
+    renderMore();
+  };
+  $("m-out").onclick = () => { if (confirm("تخرج من الحساب على الموبايل ده؟")) { api.logout(); LS.del("bio"); showLogin(); } };
+}
+
+// ======================= شاشة الدفع =======================
+function openPay(cid) {
+  const c = S.snap.customers.find((x) => x[0] === cid);
+  if (!c) return;
+  const [id, name, st, num, defAmt, ledId] = c;
+  const accs = accounts();
+  const lastAcc = LS.get("last_acc"), drawer = LS.get("in_drawer", false);
+  const accSel = accs.some((a) => a.id === lastAcc) ? lastAcc : (accs[0] && accs[0].id);
+  const host = $("sheet-host");
+  host.innerHTML = `<div class="sheet-bg" id="sh-bg"></div><div class="sheet" role="dialog">
+    <div class="grab"></div>
+    <div class="who">${esc(name)}<small>${esc(st)}</small></div>
+    <div class="numbox"><span class="n">${esc(num)}</span><button class="copy" id="sh-copy">📋 نسخ</button></div>
+    <div class="fld"><input id="f-bill" inputmode="decimal" value="${defAmt ? defAmt : ""}"><label>قيمة الفاتورة</label></div>
+    <div class="fld"><input id="f-req" inputmode="decimal"><label>المطلوب من العميل</label></div>
+    <div class="fld big"><input id="f-paid" inputmode="decimal"><label>العميل دفع</label></div>
+    <div class="result" id="f-res"></div>
+    <div id="f-short" class="hidden"></div>
+    <div id="f-led" class="hidden"></div>
+    <div class="line"><span>💳</span><select id="f-acc">${accs.map((a) => `<option value="${a.id}" ${a.id === accSel ? "selected" : ""}>${esc(a.name)} — ${fmt(a.bal)}</option>`).join("")}</select></div>
+    <div class="line"><span class="lbl">💵 الفلوس دخلت الدرج<br><small style="color:var(--muted)">شيلها لو قبضت برا المحل</small></span>
+      <label class="switch"><input type="checkbox" id="f-drawer" ${drawer ? "checked" : ""}><span></span></label></div>
+    <div class="actions"><button class="btn cancel" id="f-cancel">رجوع</button><button class="btn green" id="f-ok">✔ تم</button></div>
+  </div>`;
+  const close = () => { host.innerHTML = ""; };
+  $("sh-bg").onclick = close; $("f-cancel").onclick = close;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(num); $("sh-copy").textContent = "✔ اتنسخ"; $("sh-copy").classList.add("done"); }
+    catch (e) { $("sh-copy").textContent = "📋 نسخ"; }
+  };
+  $("sh-copy").onclick = copy; copy();
+  let reqTouched = false, shortChoice = "ledger", ledPick = null;
+  const pricing = S.snap.pricing;
+  // عميل الشكك: المربوط، أو نفس الاسم بالظبط، أو اختيار
+  const ledger = S.snap.ledger || [];
+  const exact = ledger.filter((l) => normAr(l[1]) === normAr(name) || (l[2] && normAr(l[2]) === normAr(name))).sort((a, b) => a[3] - b[3]);
+  const linked = ledId && ledgerById(ledId);
+  ledPick = linked ? linked[0] : exact.length ? exact[0][0] : null;
+  const cands = ledger.map((l) => [Math.max(nameScore(name, l[1]), nameScore(name, l[2] || "")), l]).filter((x) => x[0] > 0)
+    .sort((a, b) => b[0] - a[0] || a[1][3] - b[1][3]).slice(0, 6).map((x) => x[1]);
+
+  function vals() {
+    const bill = toNum($("f-bill").value), req = toNum($("f-req").value), paidRaw = toNum($("f-paid").value);
+    const paid = paidRaw === null || paidRaw === 0 ? null : paidRaw;
+    return { bill, req, paid, paidBad: Number.isNaN(paidRaw) || (paidRaw !== null && paidRaw < 0) };
+  }
+  function update() {
+    if (!reqTouched) {
+      const b = toNum($("f-bill").value);
+      const s = b > 0 ? suggested(st, b, pricing) : null;
+      $("f-req").value = s ? fmt(s).replace(/,/g, "") : "";
+    }
+    const { bill, req, paid, paidBad } = vals();
+    const res = $("f-res"); let cls = "", msg = "";
+    const short = paid !== null && req > 0 && paid < req - 0.004;
+    $("f-short").classList.toggle("hidden", !short);
+    let disc = 0;
+    if (short) {
+      const s = r2(req - paid);
+      $("f-short").innerHTML = `<div class="choices">
+        <button class="choice ${shortChoice === "ledger" ? "on" : ""}" data-c="ledger">📒 الناقص ${fmt(s)} شكك<small>يترحّل على العميل في الدفتر</small></button>
+        <button class="choice ${shortChoice === "disc" ? "on" : ""}" data-c="disc">✂️ خصم ${fmt(s)}<small>يتسامح فيه</small></button></div>`;
+      $("f-short").querySelectorAll(".choice").forEach((b) => b.onclick = () => { shortChoice = b.dataset.c; update(); });
+      if (shortChoice === "disc") disc = s;
+    }
+    if (!(bill > 0)) { cls = "bad"; msg = "⚠️ اكتب قيمة الفاتورة"; }
+    else if (!(req > 0)) { cls = "bad"; msg = "⚠️ اكتب المطلوب من العميل"; }
+    else if (paidBad) { cls = "bad"; msg = "⚠️ المبلغ المدفوع لازم يكون رقم"; }
+    else {
+      const m = payMath(bill, req, disc, paid);
+      if (paid === null) { cls = "warn"; msg = `⚠️ ما دفعش: هيترحّل ${fmt(m.debt)} على العميل في الشكك<br>الربح: ${fmt(m.profit)}`; }
+      else if (m.debt === 0) { cls = "ok"; msg = `✅ دفع كامل — الربح: ${fmt(m.profit)}` + (disc ? ` (بعد خصم ${fmt(disc)})` : ""); }
+      else { cls = "warn"; msg = `المطلوب ${fmt(req)} • دفع ${fmt(paid)} • 📒 شكك ${fmt(m.debt)}<br>الربح: ${fmt(m.profit)}`; }
+      // عميل الشكك
+      const needLed = m.debt > 0;
+      $("f-led").classList.toggle("hidden", !needLed);
+      if (needLed) {
+        const opts = (linked ? [linked] : []).concat(exact.filter((l) => !linked || l[0] !== linked[0]))
+          .concat(cands.filter((l) => l[0] !== (linked && linked[0]) && !exact.some((e) => e[0] === l[0]))).slice(0, 6);
+        $("f-led").innerHTML = `<div class="sect">الشكك على مين؟</div><div class="choices">` +
+          opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}${l[2] ? " «" + esc(l[2]) + "»" : ""}` +
+            `<small>${l[4] > 0.005 ? "عليه " + fmt(l[4]) : l[4] < -0.005 ? "ليه " + fmt(-l[4]) : "حسابه خالص"}${l[3] ? " • مؤرشف" : ""}</small></button>`).join("") +
+          `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 أختار على الكمبيوتر<small>${opts.length ? "مش واحد من دول" : "مش لاقيه في الدفتر"} — هتظهرلك في البرنامج تختار أو تضيفه</small></button></div>`;
+        $("f-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = b.dataset.l ? +b.dataset.l : null; update(); });
+      }
+    }
+    res.className = "result " + cls; res.innerHTML = msg;
+    $("f-ok").disabled = cls === "bad";
+    return { bill, req, paid, disc };
+  }
+  $("f-bill").oninput = update;
+  $("f-req").oninput = () => { reqTouched = true; update(); };
+  $("f-paid").oninput = update;
+  update();
+  setTimeout(() => $("f-paid").focus(), 250);
+
+  $("f-ok").onclick = async () => {
+    const { bill, req, paid, disc } = update();
+    if (!(bill > 0) || !(req > 0)) return;
+    const accId = +$("f-acc").value;
+    const acc = accounts().find((a) => a.id === accId);
+    if (acc && bill > acc.bal + 0.004 &&
+        !confirm(`رصيد (${acc.name}) حسب آخر تحديث ${fmt(acc.bal)} — أقل من الفاتورة.\nتكمل برضو؟`)) return;
+    const m = payMath(bill, req, disc, paid);
+    const op = {
+      id: uuid(), kind: "pay_bill", created_at: new Date().toISOString(),
+      payload: { c_id: id, name, s_type: st, s_num: num, bill: r2(bill), required: r2(req), discount: r2(disc),
+        paid: paid === null ? null : r2(paid), acc_id: accId, in_drawer: $("f-drawer").checked,
+        ledger_id: m.debt > 0 ? ledPick : null, ledger_ask: m.debt > 0 && ledPick === null, profit: m.profit, debt: m.debt },
+    };
+    LS.set("last_acc", accId); LS.set("in_drawer", $("f-drawer").checked);
+    S.outbox.push(op); LS.set("outbox", S.outbox);
+    close();
+    toast(`✅ ${name}: فاتورة ${fmt(bill)} • ربح ${fmt(m.profit)}` + (m.debt ? ` • شكك ${fmt(m.debt)}` : ""));
+    $("q").value = "";
+    render();
+    refresh(true);
+  };
+}
+
+// ======================= البصمة =======================
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function bioEnroll() {
+  if (!window.PublicKeyCredential || !navigator.credentials) { toast("الموبايل ده مش بيدعم البصمة من المتصفح", true); return false; }
+  try {
+    const okPlat = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    if (!okPlat) { toast("مفيش بصمة/قفل شاشة متفعّل على الموبايل", true); return false; }
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: "Emad Pay" },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: (api.sess && api.sess.email) || "emad", displayName: "عماد باي" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+      timeout: 60000, attestation: "none" } });
+    LS.set("bio", b64(cred.rawId));
+    toast("👆 البصمة اتفعّلت");
+    return true;
+  } catch (e) { toast("البصمة ما اتفعّلتش", true); return false; }
+}
+async function bioUnlock() {
+  const id = LS.get("bio");
+  $("lock-err").classList.add("hidden");
+  try {
+    await navigator.credentials.get({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{ type: "public-key", id: unb64(id) }],
+      userVerification: "required", timeout: 60000 } });
+    unlocked();
+  } catch (e) {
+    $("lock-err").textContent = "ما اتفتحش — جرّب تاني"; $("lock-err").classList.remove("hidden");
+  }
+}
+let hiddenAt = 0, timer = null;
+function unlocked() {
+  show("v-app"); render(); refresh(true);
+  clearInterval(timer); timer = setInterval(() => { if (!document.hidden) refresh(true); }, REFRESH_MS);
+}
+function lock() { if (LS.get("bio")) { show("v-lock"); setTimeout(bioUnlock, 300); } else unlocked(); }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (!api.sess) return;
+  if (LS.get("bio") && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) { $("sheet-host").innerHTML = ""; lock(); }
+  else if (!$("v-app").classList.contains("hidden")) refresh(true);
+});
+window.addEventListener("online", () => refresh(true));
+
+// ======================= التشغيل =======================
+$("s-save").onclick = () => {
+  const url = $("s-url").value.trim(), key = $("s-key").value.trim();
+  if (!/^https:\/\/.+/.test(url) || key.length < 20) { $("setup-err").textContent = "اكتب الرابط والمفتاح صح"; $("setup-err").classList.remove("hidden"); return; }
+  LS.set("url", url); LS.set("key", key); showLogin();
+};
+$("login-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const mail = $("l-mail").value.trim(), pw = $("l-pw").value;
+  if (!mail || !pw) return;
+  $("l-go").disabled = true; $("l-go").textContent = "…";
+  try {
+    await api.login(mail, pw);
+    LS.set("email", mail); $("l-pw").value = "";
+    unlocked();
+    if (!LS.get("bio") && window.PublicKeyCredential && confirm("تفعّل الفتح بالبصمة عشان متكتبش الباسوورد تاني؟")) bioEnroll();
+  } catch (err) {
+    $("login-err").textContent = err instanceof AuthErr ? "الإيميل أو الباسوورد غلط" : err.message;
+    $("login-err").classList.remove("hidden");
+  }
+  $("l-go").disabled = false; $("l-go").textContent = "دخول";
+};
+$("lock-go").onclick = bioUnlock;
+$("lock-pw").onclick = () => { LS.del("bio"); api.logout(); showLogin(); };
+$("b-refresh").onclick = () => { $("b-refresh").textContent = "…"; refresh().then(() => $("b-refresh").textContent = "⟳"); };
+$("q").oninput = () => renderLines();
+for (const t of ["lines", "ops", "more"]) $("t-" + t).onclick = () => { S.tab = t; render(); window.scrollTo(0, 0); };
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+(function start() {
+  const { url, key } = cfg();
+  if (!url || !key) { show("v-setup"); return; }
+  if (!api.sess) { showLogin(); return; }
+  lock();
+})();
+</script>
+</body>
+</html>
