@@ -232,7 +232,9 @@
 // لو اتكتبوا هنا التطبيق بيفتح على الدخول على طول (من غير شاشة الإعداد)
 const DEFAULT_URL = "https://jhfxewcdonlmmfvfhvju.supabase.co";
 const DEFAULT_KEY = "sb_publishable_EUl31xq65jEVqecszjwBNw_ogS1utLh";
-const LOCK_AFTER_MS = 60 * 1000;     // يقفل بالبصمة لو التطبيق اتساب دقيقة في الخلفية
+// القفل بالبصمة: 0 = أول ما التطبيق يفتح بس (16 ديسمبر — عماد: «عشان السرعة في الشغل»)، أو بعد كام دقيقة في الخلفية
+const LOCK_CHOICES = [[0, "أول ما يفتح بس"], [5, "بعد 5 دقايق في الخلفية"], [30, "بعد نص ساعة"], [120, "بعد ساعتين"]];
+const lockAfterMs = () => (+LS.get("lock_min", 0) || 0) * 60000;
 const REFRESH_MS = 20 * 1000;
 const STALE_MIN = 30;
 const TABS = ["lines", "ledger", "ops", "more"];                // «آخر تحديث من المحل» قديم لو أكتر من نص ساعة
@@ -506,8 +508,11 @@ function renderMore() {
   const bio = LS.get("bio");
   const email = (api.sess && api.sess.email) || LS.get("email") || "";
   $("p-more").innerHTML = `
-    <div class="item"><div class="lbl">👆 القفل بالبصمة<small>${bio ? "شغال — بيطلب بصمتك كل ما تفتح" : "مقفول"}</small></div>
+    <div class="item"><div class="lbl">👆 القفل بالبصمة<small>${bio ? "شغال" : "مقفول"}</small></div>
       <label class="switch"><input type="checkbox" id="m-bio" ${bio ? "checked" : ""}><span></span></label></div>
+    ${bio ? `<div class="item"><div class="lbl">⏱ يطلب البصمة إمتى<small>لو قفلت التطبيق خالص، بيطلبها لما تفتحه تاني</small></div>
+      <select id="m-lock" style="border:0;background:transparent;font-weight:800;font-size:15px">${LOCK_CHOICES.map(([m, t]) =>
+        `<option value="${m}" ${(+LS.get("lock_min", 0) || 0) === m ? "selected" : ""}>${t}</option>`).join("")}</select></div>` : ""}
     <div class="item"><div class="lbl">👤 الحساب<small style="direction:ltr;text-align:right">${esc(email)}</small></div>
       <button class="btn small" id="m-out" style="background:#FFEBEE;color:#C62828">خروج</button></div>
     <div class="item"><div class="lbl">📲 حطه على الشاشة الرئيسية<small>من قايمة المتصفح (⋮) ← «إضافة إلى الشاشة الرئيسية» / «تثبيت التطبيق»</small></div></div>
@@ -517,6 +522,7 @@ function renderMore() {
     else { LS.del("bio"); toast("القفل بالبصمة اتقفل"); }
     renderMore();
   };
+  if ($("m-lock")) $("m-lock").onchange = (e) => { LS.set("lock_min", +e.target.value); toast("اتحفظ"); };
   $("m-out").onclick = () => { if (confirm("تخرج من الحساب على الموبايل ده؟")) { api.logout(); LS.del("bio"); showLogin(); } };
 }
 
@@ -817,7 +823,7 @@ function lock() { if (LS.get("bio")) { show("v-lock"); setTimeout(bioUnlock, 300
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   if (!api.sess) return;
-  if (LS.get("bio") && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) { $("sheet-host").innerHTML = ""; lock(); }
+  if (LS.get("bio") && lockAfterMs() > 0 && hiddenAt && Date.now() - hiddenAt > lockAfterMs()) { $("sheet-host").innerHTML = ""; lock(); }
   else if (!$("v-app").classList.contains("hidden")) refresh(true);
 });
 window.addEventListener("online", () => refresh(true));
