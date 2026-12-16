@@ -246,6 +246,17 @@
   .sortrow { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; } .sortrow b { color: #2c3e50; white-space: nowrap; font-size: 13.5px; }
   .sortrow select { flex: 1; min-width: 0; padding: 10px; border-radius: 7px; border: 1px solid #CFD8DC; font-weight: 700; font-size: 13.5px; background: #fff; }
   .nfbar { background: #FDEDEC; border-radius: 9px; padding: 10px; margin-bottom: 9px; color: #c0392b; font-size: 13.5px; }
+  .ltw { overflow-x: auto; -webkit-overflow-scrolling: touch; background: #fff; border: 1px solid #bdc3c7; border-radius: 6px; direction: rtl; }
+  .ltab { border-collapse: collapse; direction: rtl; min-width: 100%; }
+  .ltab th { background: #27ae60; color: #fff; font-weight: 800; font-size: 13.5px; padding: 9px 6px; border: 1px solid #1e8449; white-space: nowrap; position: sticky; top: 0; }
+  .ltab.arch th { background: #c0392b; border-color: #a93226; }
+  .ltab td { height: 42px; padding: 3px 6px; border: 1px solid #e3e6e8; text-align: center; font-weight: 800; font-size: 13.5px; color: #000; white-space: nowrap; background: #fff; }
+  .ltab tr:nth-child(even) td { background: #fafafa; }
+  .ltab td.ln { min-width: 150px; font-size: 15.5px; white-space: normal; }
+  .ltab td.ld { min-width: 95px; font-size: 15.5px; color: #c0392b; direction: ltr; }
+  .ltab td.lk { min-width: 140px; white-space: normal; }
+  .ltab td.lp { min-width: 105px; direction: ltr; }
+  .ltab td.lbt { padding: 3px; } .ltab td.lbt .lb { width: 100%; min-width: 68px; padding: 7px 4px; font-size: 12px; border-radius: 4px; white-space: nowrap; }
   .lrow { background: #fff; border: 1px solid #E0E0E0; border-radius: 10px; margin-bottom: 7px; overflow: hidden; }
   .lmain { display: flex; gap: 8px; align-items: center; padding: 10px 11px 6px; cursor: pointer; }
   .lmain > div { flex: 1; min-width: 0; } .lmain b { font-size: 16px; color: #000; }
@@ -455,7 +466,7 @@ const SCREEN_TITLES = { ledger: ["📒 دفتر الشكك", "#2E7D32"], exp: ["
   "shop:screens": ["📱 السكرينات", "#1565C0"] };
 function go(tab, sub) {
   S.tab = tab; if (sub) S.shopTab = sub;
-  $("q2").value = "";
+  $("q2").value = ""; S.ledScrX = 0;
   history.pushState({ tab }, "");
   render(); window.scrollTo(0, 0);
 }
@@ -1030,6 +1041,7 @@ function mergeCands(id, name) {
 }
 function renderLedger() {
   const host = $("p-ledger");
+  if ($("ltw")) S.ledScrX = $("ltw").scrollLeft;      // نفضل واقفين على نفس المكان بعد أي تحديث
   const all = ledgerView();
   const qraw = $("q2").value.trim();
   const arch = !!S.ledArch;
@@ -1056,20 +1068,31 @@ function renderLedger() {
       <div class="sortrow"><b>طريقة الترتيب:</b><select id="led-sort">${LED_SORTS.map((t, i) => `<option value="${i}" ${i === srt ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       <div class="sect">${qraw ? rows.length + " نتيجة" : rows.length + " عميل • على الناس: " + fmt(total)}</div>`) + nf +
     (arch ? "" : newOnes.map((o) => `<div class="lrow" style="opacity:.6"><div class="lmain"><b>${esc(o.payload.new_name || o.payload.name)}</b><small>⏳ هيتضاف لما الكمبيوتر يسجّل</small></div></div>`).join("")) +
+    // 📋 نفس جدول برنامج الشكك: اسم العميل يمين، وبعده المديونية والشهرة والأرقام، والزراير في الآخر (تسحب الجدول يمين/شمال تشوف الباقي)
+    `<div class="ltw" id="ltw"><table class="ltab${arch ? " arch" : ""}"><thead><tr>` +
+    (arch ? ["اسم العميل", "إجمالي المديونية", "اسم الشهرة", "رقم الموبايل", "رقم الواتساب", "إرجاع", "حذف"]
+          : ["اسم العميل", "إجمالي المديونية", "اسم الشهرة", "رقم الموبايل", "رقم الواتساب", "ارشفة", "واتساب", "طباعة", "تعديل", "مفضلة"]).map((h) => `<th>${h}</th>`).join("") +
+    `</tr></thead><tbody>` +
+    (arch ? "" : newOnes.map((o) => `<tr style="opacity:.6"><td class="ln">${esc(o.payload.new_name || o.payload.name)}</td><td class="ld">⏳</td><td class="lk" colspan="8" style="text-align:right;color:#7f8c8d">هيتضاف لما الكمبيوتر يسجّل</td></tr>`).join("")) +
     rows.slice(0, S.ledLimit || 120).map(([l, b]) => {
       const wa = (l[6] || "").trim();
-      return `<div class="lrow"><div class="lmain" data-l="${l[0]}"><div><b>${l[7] ? "⭐ " : ""}${esc(l[1])}</b>${l[2] ? `<small>${esc(l[2])}</small>` : ""}${l[5] || wa ? `<small style="direction:ltr;text-align:right">${l[5] ? "📞 " + esc(l[5]) : ""}${wa ? "  💬 " + esc(wa) : ""}</small>` : ""}</div>
-        <span class="ldebt">${fmt(Math.round(b))}</span></div><div class="lbtns">` +
-        (arch ? `<button class="lb green" data-rest="${l[0]}">📤 إرجاع للدفتر</button><button class="lb red" data-del="${l[0]}">🗑️ حذف</button>` :
-          `<button class="lb ${l[7] ? "orange2" : "gray"}" data-fav="${l[0]}">${l[7] ? "⭐ مفضل" : "☆ عادي"}</button><button class="lb blue" data-edl="${l[0]}">✏️ تعديل</button>` +
-          (wa ? `<button class="lb green" data-wa="${l[0]}">💬 واتساب</button>` : "") + `<button class="lb orange" data-arc="${l[0]}">📥 أرشفة</button>`) + `</div></div>`;
-    }).join("") +
+      const d = `data-l="${l[0]}"`;
+      return `<tr><td class="ln" ${d}>${l[7] ? "⭐ " : ""}${esc(l[1])}</td><td class="ld" ${d}>${Math.round(b)}</td><td class="lk" ${d}>${esc(l[2] || "")}</td>` +
+        `<td class="lp" ${d}>${esc(l[5] || "")}</td><td class="lp" ${d}>${esc(wa)}</td>` +
+        (arch ? `<td class="lbt"><button class="lb green" data-rest="${l[0]}">📤 إرجاع</button></td><td class="lbt"><button class="lb red" data-del="${l[0]}">🗑️ حذف</button></td>` :
+          `<td class="lbt"><button class="lb orange" data-arc="${l[0]}">📥 أرشفة</button></td>` +
+          `<td class="lbt">${wa ? `<button class="lb green" data-wa="${l[0]}">💬 واتساب</button>` : ""}</td>` +
+          `<td class="lbt"><button class="lb purple" data-prl="${l[0]}">🖨️ طباعة</button></td>` +
+          `<td class="lbt"><button class="lb blue" data-edl="${l[0]}">✏️ تعديل</button></td>` +
+          `<td class="lbt"><button class="lb ${l[7] ? "orange2" : "gray"}" data-fav="${l[0]}">${l[7] ? "⭐ مفضل" : "☆ عادي"}</button></td>`) + `</tr>`;
+    }).join("") + `</tbody></table></div>` +
     (rows.length > (S.ledLimit || 120) ? `<button class="more" id="b-ledmore">عرض الباقي (${rows.length - (S.ledLimit || 120)})</button>` : "") +
     (!rows.length && !qraw ? `<div class="empty">${arch ? "الأرشيف فاضي" : "الدفتر فاضي"}</div>` : "");
   const pick = (k) => ledgerView().find((x) => String(x[0]) === k);
   host.querySelectorAll("[data-l]").forEach((el) => el.onclick = () => openLedger(+el.dataset.l));
   host.querySelectorAll("[data-fav]").forEach((b) => b.onclick = () => { const l = pick(b.dataset.fav); pushOp("ledger_fav", { id: l[0], name: l[1], fav: !l[7] }, l[7] ? "☆ اتشال من المفضلة" : "⭐ بقى مفضل"); });
   host.querySelectorAll("[data-edl]").forEach((b) => b.onclick = () => openLedgerCustEdit(+b.dataset.edl));
+  host.querySelectorAll("[data-prl]").forEach((b) => b.onclick = () => printLedger(+b.dataset.prl));
   host.querySelectorAll("[data-wa]").forEach((b) => b.onclick = () => { const l = pick(b.dataset.wa); sendWhatsapp(l); });
   host.querySelectorAll("[data-arc]").forEach((b) => b.onclick = () => { const l = pick(b.dataset.arc); if (confirm(`هل تريد حقاً نقل العميل (${l[1]}) إلى الأرشيف؟`)) pushOp("ledger_archive", { id: l[0], name: l[1], archived: true }, `📥 (${l[1]}) اتنقل للأرشيف`); });
   host.querySelectorAll("[data-rest]").forEach((b) => b.onclick = () => { const l = pick(b.dataset.rest); if (confirm(`ترجّع (${l[1]}) للدفتر الرئيسي؟`)) pushOp("ledger_archive", { id: l[0], name: l[1], archived: false }, `📤 (${l[1]}) رجع للدفتر`); });
@@ -1080,6 +1103,8 @@ function renderLedger() {
   if ($("nf-arch")) $("nf-arch").onclick = () => { S.ledArch = true; renderLedger(); };
   if ($("led-sort")) $("led-sort").onchange = (e) => { LS.set("led_sort", +e.target.value); renderLedger(); };
   if ($("b-ledmore")) $("b-ledmore").onclick = () => { S.ledLimit = (S.ledLimit || 120) + 200; renderLedger(); };
+  const tw = $("ltw"); if (tw) { const k = arch ? "a" : "m"; if (S.ledScrK !== k) { S.ledScrK = k; S.ledScrX = 0; }
+    tw.scrollLeft = S.ledScrX || 0; tw.onscroll = () => { S.ledScrX = tw.scrollLeft; }; }
 }
 function sendWhatsapp(l) {
   const debt = Math.round(ledgerBal(l[0]));
