@@ -1367,17 +1367,20 @@ function openTxDialog(id, r) {
     <input class="qin" id="tx-a" inputmode="decimal" placeholder="المبلغ (مثال: 150)" value="${edit ? esc(String(Math.round(+r[2] || 0))) : ""}">
     <input class="qin" id="tx-n" placeholder="البيان أو تفاصيل الطلب" value="${edit ? esc(r[3] || "") : ""}">
     <div class="qdate"><span>التاريخ</span><input class="qin" id="tx-d" placeholder="السنة-الشهر-اليوم" value="${esc(edit ? r[0] : localDay())}"></div>
-    ${edit ? "" : `<label class="qchk"><input type="checkbox" id="tx-c"> 💰 اتدفع كاش فعلاً (سجّله في الدرج)</label>`}
+    ${edit ? "" : `<label class="qchk"><input type="checkbox" id="tx-c"> <span id="tx-cl"></span></label>`}
     <div class="qbtns"><button class="qok" id="tx-ok">${edit ? "حفظ التعديلات" : "حفظ"}</button><button class="qno" id="tx-no">إلغاء</button></div>`);
   const paint = () => el.querySelectorAll("[data-ti]").forEach((b) => b.classList.toggle("on", +b.dataset.ti === idx));
+  // علامة الدرج (زي cash_default في برنامج الشكك): سداد ← متعلمة، مديونية ← متعلمة بس لو العميل ليه فلوس عندك (رصيده بالسالب = هتديله نقدي)
+  const bal = ledgerBal(id);
+  const syncCash = () => { if (edit) return; $("tx-cl").textContent = idx === 1 ? "💰 اتدفع كاش فعلاً (سجّله في الدرج)" : "💸 اديته كاش من الدرج"; $("tx-c").checked = idx === 1 || bal < -0.004; };
   el.querySelectorAll("[data-ti]").forEach((b) => b.onclick = () => {
     const i = +b.dataset.ti; if (i === idx) return; idx = i; paint();
     if (edit) return;
     const n = $("tx-n").value.trim();      // سداد ← «واصل» تلقائي في البيان
     if (idx === 1 && !n) $("tx-n").value = "واصل"; else if (idx === 0 && n === "واصل") $("tx-n").value = "";
-    $("tx-c").checked = idx === 1;
+    syncCash();
   });
-  paint();
+  paint(); syncCash();
   if (!edit) $("tx-n").oninput = () => { if (isDisc($("tx-n").value)) $("tx-c").checked = false; };   // خصم = مفيش فلوس دخلت
   $("tx-no").onclick = () => qclose("qw-tx");
   const save = () => {
