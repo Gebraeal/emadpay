@@ -247,6 +247,7 @@
   .sortrow select { flex: 1; min-width: 0; padding: 10px; border-radius: 7px; border: 1px solid #CFD8DC; font-weight: 700; font-size: 13.5px; background: #fff; }
   .nfbar { background: #FDEDEC; border-radius: 9px; padding: 10px; margin-bottom: 9px; color: #c0392b; font-size: 13.5px; }
   .ltw { overflow-x: auto; -webkit-overflow-scrolling: touch; background: #fff; border: 1px solid #bdc3c7; border-radius: 6px; direction: rtl; }
+  .pendrow { opacity: .72; } .pendrow .d, .ltrow.pendrow span:first-child { color: #EF6C00; font-weight: 900; }
   .ltab { border-collapse: collapse; direction: rtl; min-width: 100%; }
   .ltab th { background: #27ae60; color: #fff; font-weight: 800; font-size: 13.5px; padding: 9px 6px; border: 1px solid #1e8449; white-space: nowrap; position: sticky; top: 0; }
   .ltab.arch th { background: #c0392b; border-color: #a93226; }
@@ -618,8 +619,61 @@ async function refresh(quiet) {
 
 // الرصيد = آخر رصيد من المحل − اللي اتدفع من الموبايل ولسه البرنامج ما سجّلهوش
 function pendingOps() {
-  const cloudPending = S.ops.filter((o) => o.status === "pending" || o.status === "applying");
+  // 17 ديسمبر (عماد: «لما أعمل عملية على الموبايل تظهر على طول»): العملية تفضل باينة على الموبايل من لحظة ما تتعمل
+  // لحد ما الصورة الجديدة من الكمبيوتر توصل وهي جواها — حتى لو الكمبيوتر سجّلها والصورة لسه ما اترفعتش (مفيش «تختفي وترجع»)
+  const pushed = Date.parse((S.snap && S.snap.meta && S.snap.meta.pushed_at) || "") || 0;
+  const cloudPending = S.ops.filter((o) => o.status === "pending" || o.status === "applying" ||
+    (o.status === "applied" && pushed && o.applied_at && Date.parse(o.applied_at) > pushed));
   return cloudPending.concat(S.outbox.map((o) => ({ ...o, status: "local" })));
+}
+// اليوم والساعة بتوقيت الموبايل (مصر) — مش UTC
+const p2 = (n) => String(n).padStart(2, "0");
+function localDay(iso) { const d = iso ? new Date(iso) : new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; }
+function localStamp(iso) {     // نفس شكل وقت الحركة في الكمبيوتر: 12-17 02:40 PM
+  const d = new Date(iso), h = d.getHours();
+  return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(h % 12 || 12)}:${p2(d.getMinutes())} ${h < 12 ? "AM" : "PM"}`;
+}
+// ⏳ = لسه مستنية الكمبيوتر، ✓ = الكمبيوتر سجّلها وبتتحدّث دلوقتي
+const PEND_EDIT = "⏳ العملية دي لسه بتتسجل على الكمبيوتر — تقدر تعدّلها أول ما تتسجل (أو الغيها من 📱 عمليات الموبايل)";
+function pendMark(st) { return st === "applied" ? "✓" : "⏳"; }
+const accNameOf = (id) => (((S.snap && S.snap.accounts) || []).find((a) => a[0] === id) || [])[1] || "";
+// 📜 حركات الحسابات اللي لسه مستنية الكمبيوتر — بنفس شكل صفوف log7 عشان تبان في سجل العمليات وسجل الحساب على طول
+function pendLog() {
+  const out = [];
+  const row = (o, acc, delta, kind, party, note, profit, drw, ptx) => {
+    const r = [localStamp(o.created_at), accNameOf(acc), r2(delta), kind, party || "", note || "", r2(profit || 0), drw === false ? 0 : 1, 0, acc, ptx || null, 0, null, note || "", localDay(o.created_at)];
+    r.pend = o.status; return r;
+  };
+  for (const o of pendingOps()) {
+    const p = o.payload || {};
+    if (o.kind === "pay_bill") {
+      const m = payMath(+p.bill, +p.required, +p.discount || 0, p.paid === null || p.paid === undefined ? null : +p.paid);
+      out.push(row(o, p.acc_id, -p.bill, "دفع فاتورة", p.name, `${p.s_type || ""} ${p.s_num || ""}`.trim(), p.profit, p.in_drawer,
+        [0, +p.required, +p.discount || 0, m.collected, +p.debt || 0, p.name]));
+    } else if (o.kind === "account_op") {
+      if (p.mode === "deduct") out.push(row(o, p.acc_id, -p.deduct, "خصم", p.personal ? "🏠 حاجة شخصية" : p.name, p.note || "", p.personal ? 0 : p.profit, p.in_drawer));
+      else if (p.mode === "add") out.push(row(o, p.acc_id, +p.amount, "إضافة رصيد", p.name, p.delivered ? `واصل ${fmt(p.delivered)}` : "", p.commission, p.in_drawer));
+      else if (p.mode === "transfer") {
+        out.push(row(o, p.acc_id, -p.deducted, "تحويل صادر", accNameOf(p.to_id), `تحويل ${fmt(p.sent)}`, 0));
+        out.push(row(o, p.to_id, +p.sent, "تحويل وارد", accNameOf(p.acc_id), `تحويل ${fmt(p.sent)}`, 0));
+      }
+    }
+  }
+  return out;
+}
+// 🛒 مبيعات وصيانة الموبايل اللي لسه مستنية — بنفس شكل صفوف sales7
+function pendSales() {
+  const out = [];
+  for (const o of pendingOps()) {
+    const p = o.payload || {};
+    const ts = `${localDay(o.created_at)} ${p2(new Date(o.created_at).getHours())}:${p2(new Date(o.created_at).getMinutes())}`;
+    let r = null;
+    if (o.kind === "sale") r = [ts, p.customer || "", r2(p.total), r2(p.profit), 0, p.ledger_id ? 1 : 0, r2(p.debt || 0), (p.items || []).map((it) => `${it[1]} ×${it[2]}`).join(" + ").slice(0, 120), p.in_drawer === false ? 1 : 0];
+    if (o.kind === "sale_return") r = [ts, p.customer || "", -r2(p.total), 0, 0, 0, 0, (p.items || []).map((it) => `${it[1]} ×${it[2]}`).join(" + ").slice(0, 120), p.in_drawer === false ? 1 : 0];
+    if (o.kind === "service") { const d = p.paid === null || p.paid === undefined ? 0 : Math.max(0, r2(+p.price - p.paid)); r = [ts, p.customer || "", r2(p.price), r2(p.profit), 0, d ? 1 : 0, d, `🔧 ${p.name || "صيانة"}`, p.in_drawer === false ? 1 : 0]; }
+    if (r) { r.pend = o.status; out.push(r); }
+  }
+  return out;
 }
 function accounts() {
   const accs = (S.snap && S.snap.accounts) || [];
@@ -705,8 +759,8 @@ function render() {
 
 function todayStats() {
   const td = (S.snap && S.snap.today) || {};
-  const today = new Date().toISOString().slice(0, 10);
-  const mine = pendingOps().filter((o) => (o.created_at || "").slice(0, 10) === today);
+  const today = localDay();
+  const mine = pendingOps().filter((o) => localDay(o.created_at) === today);
   let profit = +td.profit || 0, count = +td.count || 0, total = +td.total || 0, svcN = +td.svc_n || 0, svcA = +td.svc_amt || 0;
   for (const o of mine) {
     const p = o.payload;
@@ -998,16 +1052,24 @@ function openPay(cid) {
 // ======================= 📒 دفتر الشكك =======================
 const LED_TXT = { pay: "💵 تحصيل", debt: "📒 شكك", disc: "🏷 خصم" };
 // الرصيد = آخر رصيد من الدفتر ± حركات الموبايل اللي لسه ما اتسجلتش (موجب = عليه)
+// حركة الشكك اللي العملية دي هتعملها (لو فيه) — {type: له = عليه فلوس / عليه = دفع، kind2، amount، notes}
+function ledPendRow(o) {
+  const p = o.payload || {};
+  const r = (type, kind2, amount, notes) => (+amount > 0.004 ? { at: o.created_at, status: o.status, type, kind2, amount: r2(amount), notes } : null);
+  if (o.kind === "ledger_tx") return r(p.type, p.kind2, p.amount, p.notes || "");
+  if (!p.ledger_id) return null;
+  if (o.kind === "pay_bill") return r("له", "debt", p.debt, `باقي فاتورة ${p.s_type || ""} ${p.s_num || ""}`.trim());   // تسديد خط بالشكك
+  if (o.kind === "sale") return r("له", "debt", p.debt, "باقي فاتورة مخزن");
+  if (o.kind === "service") return r("له", "debt", p.paid === null || p.paid === undefined ? 0 : (+p.price || 0) - p.paid, `🔧 ${p.name || "صيانة"}`);
+  if (o.kind === "account_op") return p.mode === "add" ? r("عليه", "pay", p.carry, `باقي إضافة رصيد ${accNameOf(p.acc_id)}`) : r("له", "debt", p.carry, `باقي ${accNameOf(p.acc_id)}`);
+  if (o.kind === "sale_return" && p.to_debt) return r("عليه", "pay", p.total, "↩ مرتجع");
+  return null;
+}
+function ledPend(id) { return pendingOps().filter((o) => (o.payload || {}).ledger_id === id).map(ledPendRow).filter(Boolean); }
 function ledgerBal(id) {
   const l = ledgerById(id);
   let b = l ? +l[4] : 0;
-  for (const o of pendingOps()) {
-    if (o.kind === "ledger_tx" && o.payload.ledger_id === id) b += o.payload.type === "له" ? +o.payload.amount : -o.payload.amount;
-    if (o.kind === "pay_bill" && o.payload.ledger_id === id) b += +o.payload.debt || 0;   // تسديد خط بالشكك
-    if (o.kind === "sale" && o.payload.ledger_id === id) b += +o.payload.debt || 0;
-    if (o.kind === "service" && o.payload.ledger_id === id) b += r2((+o.payload.price || 0) - (o.payload.paid === null ? +o.payload.price : +o.payload.paid));
-    if (o.kind === "account_op" && o.payload.ledger_id === id) b += o.payload.mode === "add" ? -(+o.payload.carry || 0) : +o.payload.carry || 0;
-  }
+  for (const x of ledPend(id)) b += x.type === "له" ? x.amount : -x.amount;
   return r2(b);
 }
 function balHtml(b) {
@@ -1027,6 +1089,10 @@ function ledgerView() {
     if (o.kind === "ledger_customer_edit") { l[1] = p.name; l[2] = p.nickname || ""; l[5] = p.phone || ""; l[6] = p.whatsapp || ""; }
     if (o.kind === "ledger_customer_delete") l.gone = 1;
     if (o.kind === "ledger_merge") l.gone = 1;
+  }
+  for (const o of pendingOps()) {
+    const l = byId.get((o.payload || {}).ledger_id);
+    if (l && ledPendRow(o)) l[8] = Math.max(+l[8] || 0, 1e15 + (Date.parse(o.created_at) || 0));
   }
   return rows.filter((l) => !l.gone);
 }
@@ -1075,9 +1141,10 @@ function renderLedger() {
     `</tr></thead><tbody>` +
     (arch ? "" : newOnes.map((o) => `<tr style="opacity:.6"><td class="ln">${esc(o.payload.new_name || o.payload.name)}</td><td class="ld">⏳</td><td class="lk" colspan="8" style="text-align:right;color:#7f8c8d">هيتضاف لما الكمبيوتر يسجّل</td></tr>`).join("")) +
     rows.slice(0, S.ledLimit || 120).map(([l, b]) => {
+      const pm = ledPend(l[0]);      // ⏳ فيه حركة من الموبايل لسه بتتسجل على الكمبيوتر
       const wa = (l[6] || "").trim();
       const d = `data-l="${l[0]}"`;
-      return `<tr><td class="ln" ${d}>${l[7] ? "⭐ " : ""}${esc(l[1])}</td><td class="ld" ${d}>${Math.round(b)}</td><td class="lk" ${d}>${esc(l[2] || "")}</td>` +
+      return `<tr><td class="ln" ${d}>${pm.length ? `<span style="color:#EF6C00">${pendMark(pm.every((x) => x.status === "applied") ? "applied" : "")}</span> ` : ""}${l[7] ? "⭐ " : ""}${esc(l[1])}</td><td class="ld" ${d}>${Math.round(b)}</td><td class="lk" ${d}>${esc(l[2] || "")}</td>` +
         `<td class="lp" ${d}>${esc(l[5] || "")}</td><td class="lp" ${d}>${esc(wa)}</td>` +
         (arch ? `<td class="lbt"><button class="lb green" data-rest="${l[0]}">📤 إرجاع</button></td><td class="lbt"><button class="lb red" data-del="${l[0]}">🗑️ حذف</button></td>` :
           `<td class="lbt"><button class="lb orange" data-arc="${l[0]}">📥 أرشفة</button></td>` +
@@ -1163,7 +1230,7 @@ function printLedger(id) {
 function ledTot(hist, mine) {
   let paid = 0, disc = 0;
   for (const [d, t, a, n] of hist) if (t === "عليه") { if (/^🏷\s*خصم/.test(n || "")) disc += +a; else paid += +a; }
-  for (const o of mine || []) if (o.payload.type === "عليه") { if (o.payload.kind2 === "disc") disc += +o.payload.amount; else paid += +o.payload.amount; }
+  for (const x of mine || []) if (x.type === "عليه") { if (x.kind2 === "disc") disc += x.amount; else paid += x.amount; }
   return { paid: r2(paid), disc: r2(disc) };
 }
 // المعاملات المشطوبة: كل اللي قبل آخر مرة الرصيد وصل فيها صفر (زي get_settled_ids في برنامج الشكك)
@@ -1176,7 +1243,7 @@ function settledIds(hist) {
 function openLedger(id) {
   const l = id ? ledgerById(id) : null;
   const hist = (id && S.snap.ledger_tx && S.snap.ledger_tx[String(id)]) || [];
-  const mine = id ? pendingOps().filter((o) => o.kind === "ledger_tx" && o.payload.ledger_id === id) : [];
+  const mine = id ? ledPend(id) : [];
   let mode = "pay";
   const host = $("sheet-host");
   host.innerHTML = `<div class="sheet-bg" id="sh-bg"></div><div class="sheet" role="dialog"><div class="grab"></div>
@@ -1184,7 +1251,7 @@ function openLedger(id) {
 `
         : `<div class="who">➕ عميل جديد في الدفتر</div><input class="txtin" id="f-newname" placeholder="اسم العميل" autocomplete="off" style="margin-top:10px">`}
     ${mine.length || hist.length ? `<div class="ctable" style="margin-top:10px;max-height:42vh;overflow:auto"><div class="lthead"><span>التاريخ</span><span>نوع المعاملة</span><span>المبلغ</span><span>البيان / الوصف</span></div>` +
-      mine.map((o) => `<div class="ltrow"><span>⏳</span><span>${LED_TXT[o.payload.kind2] || ""}</span><span>${fmt(o.payload.amount)}</span><span>${esc(o.payload.notes || "")}</span></div>`).join("") +
+      mine.map((x) => `<div class="ltrow pendrow"><span>${pendMark(x.status)} ${esc(localDay(x.at).slice(5))}</span><span>${x.type === "له" ? "مديونية" : x.kind2 === "disc" ? "🏷 خصم" : "سداد"}</span><span>${fmt(Math.round(x.amount))}</span><span>${esc(x.notes || "")}</span></div>`).join("") +
       (() => { const st = settledIds(hist); return hist.map(([d, t, a, n, tid, org]) => `<div class="ltrow${st.has(tid) ? " settled" : ""}" data-ltx="${tid || ""}"><span>${esc(d.slice(0, 10))}${org ? " 🔗" : ""}</span><span>${t === "له" ? "مديونية" : /^🏷\s*خصم/.test(n || "") ? "🏷 خصم" : "سداد"}</span><span>${fmt(Math.round(a))}</span><span>${esc(n)}</span></div>`).join(""); })() +
       `</div><div class="sect">دوس على أي معاملة عشان تعدّلها أو تمسحها</div>` : ""}
     ${l ? `<div class="r2" style="margin-top:8px"><div class="tbox" style="background:#d6eaf8;border-color:#85c1e9">إجمالي السداد<br><b>${fmt(ledTot(hist, mine).paid)} جنيه</b>${ledTot(hist, mine).disc ? `<br><small>🏷 خصم ${fmt(ledTot(hist, mine).disc)} جنيه</small>` : ""}</div>
@@ -1956,16 +2023,16 @@ function inventoryHtml(sh, q) {
 // ======================= 🧾 المبيعات (نفس جدول المبيعات) =======================
 function salesHtml(sh, q) {
   const rng = S.salesRange || 0;
-  const today = new Date().toISOString().slice(0, 10);
-  const from = rng === 0 ? today : rng === 1 ? new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10) : today.slice(0, 8) + "01";
+  const today = localDay();
+  const from = rng === 0 ? today : rng === 1 ? localDay(new Date(Date.now() - 6 * 864e5).toISOString()) : today.slice(0, 8) + "01";
   const canc = new Set(pendingOps().filter((o) => o.kind === "sale_cancel").map((o) => o.payload.sale_id));
   const qn = normAr(q);
-  const rows = (sh.sales7 || []).filter((r) => (r[0] || "").slice(0, 10) >= from && (!qn || normAr(r[1] + " " + r[7]).includes(qn) || String(r[4]) === q.trim()));
+  const rows = pendSales().concat(sh.sales7 || []).filter((r) => (r[0] || "").slice(0, 10) >= from && (!qn || normAr(r[1] + " " + r[7]).includes(qn) || String(r[4]) === q.trim()));
   const tot = rows.reduce((a, r) => a + r[2], 0), prof = rows.reduce((a, r) => a + r[3], 0), debt = rows.reduce((a, r) => a + (r[6] || 0), 0);
   return `<div class="sortrow"><select id="s-rng" style="flex:0 0 38%">${["اليوم", "آخر 7 أيام", "الشهر ده"].map((t, i) => `<option value="${i}" ${i === rng ? "selected" : ""}>${t}</option>`).join("")}</select><input id="s-q" class="tsearch" style="margin:0" placeholder="🔎 اسم العميل أو رقم الفاتورة" value="${esc(S.salesQ || "")}" autocomplete="off"></div><div class="sortrow" style="display:none"><select>${["اليوم", "آخر 7 أيام", "الشهر ده"].map((t, i) => `<option value="${i}" ${i === rng ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="ctable"><div class="shead"><span>رقم</span><span>التاريخ</span><span>البيان (إيه اللي اتباع)</span><span>العميل</span><span>الإجمالي</span><span>شكك</span><span>الربح</span></div>` +
-    rows.map(([ts, c, t, pf, id, led, db, items, outd]) => { const r_ = t < 0; const lab = r_ ? (c ? `↩ مرتجع — ${esc(c)}` : "↩ مرتجع") : (esc(c) || "—");
-      return `<div class="srow${r_ ? " ret" : ""}${S.saleSel === id ? " on" : ""}${canc.has(id) ? " gone" : ""}" data-ss="${id}"><span>${id}</span><span>${esc((ts || "").slice(5, 16))}</span><span><b>${r_ ? "↩ " : ""}${esc(items || "—")}</b></span><span>${outd ? (lab === "—" ? "🚶 برا الدرج" : "🚶 برا الدرج — " + lab) : lab}</span><span>${fmt(t)}</span><span>${db ? fmt(db) : ""}</span><span>${fmt(pf)}</span></div>`; }).join("") + `</div>
+    rows.map((rw) => { const [ts, c, t, pf, id, led, db, items, outd] = rw; const r_ = t < 0; const lab = r_ ? (c ? `↩ مرتجع — ${esc(c)}` : "↩ مرتجع") : (esc(c) || "—");
+      return `<div class="srow${r_ ? " ret" : ""}${S.saleSel === id ? " on" : ""}${canc.has(id) ? " gone" : ""}" data-ss="${id}"${rw.pend ? ' style="opacity:.7"' : ""}><span>${rw.pend ? pendMark(rw.pend) : id}</span><span>${esc((ts || "").slice(5, 16))}</span><span><b>${r_ ? "↩ " : ""}${esc(items || "—")}</b></span><span>${outd ? (lab === "—" ? "🚶 برا الدرج" : "🚶 برا الدرج — " + lab) : lab}</span><span>${fmt(t)}</span><span>${db ? fmt(db) : ""}</span><span>${fmt(pf)}</span></div>`; }).join("") + `</div>
     <div class="sect">عدد الفواتير: ${rows.length}   |   المبيعات: ${fmt(r2(tot))} ج.م   |   الربح: ${fmt(r2(prof))} ج.م   |   شكك: ${fmt(r2(debt))} ج.م</div>
     <div class="r2"><button class="lb red" id="s-cancel" style="padding:12px">🗑 إلغاء الفاتورة / المرتجع</button></div>`;
 }
@@ -2014,7 +2081,7 @@ function wireStore(sh) {
   }
   if (m === "sales") {
     $("s-rng").onchange = (e) => { S.salesRange = +e.target.value; renderShop(); };
-    document.querySelectorAll("[data-ss]").forEach((el) => el.onclick = () => { S.saleSel = +el.dataset.ss; renderShop(); });
+    document.querySelectorAll("[data-ss]").forEach((el) => el.onclick = () => { if (!+el.dataset.ss) { toast(PEND_EDIT, true); return; } S.saleSel = +el.dataset.ss; renderShop(); });
     $("s-cancel").onclick = () => { if (!S.saleSel) { alert("اختار الفاتورة الأول."); return; } openSaleCancel(S.saleSel); };
   }
   if (m === "rep") {
@@ -2235,8 +2302,8 @@ function openScreenEdit(mid) {
 // ======================= 📜 سجل العمليات (نفس شاشة السجل: عمليات الدفع / حركات الحسابات) =======================
 function histDays(sh) {
   const ds = new Set();
-  for (const r of sh.log7 || []) if (r[14]) ds.add(r[14]);
-  for (const r of sh.sales7 || []) if (r[0]) ds.add(r[0].slice(0, 10));
+  for (const r of (sh.log7 || []).concat(pendLog())) if (r[14]) ds.add(r[14]);
+  for (const r of (sh.sales7 || []).concat(pendSales())) if (r[0]) ds.add(r[0].slice(0, 10));
   if (sh.day) ds.add(sh.day);
   return [...ds].sort().reverse();
 }
@@ -2245,9 +2312,9 @@ function historyHtml(sh) {
   if (!S.hDay || !days.includes(S.hDay)) S.hDay = days[0];
   const tab = S.hTab || "acc";
   const q = normAr(($("q2").value || "").trim());
-  const logRows = (sh.log7 || []).filter((r) => r[14] === S.hDay && (!q || normAr(r[1] + " " + r[3] + " " + r[4] + " " + r[13]).includes(q)));
+  const logRows = pendLog().concat(sh.log7 || []).filter((r) => r[14] === S.hDay && (!q || normAr(r[1] + " " + r[3] + " " + r[4] + " " + r[13]).includes(q)));
   const payRows = logRows.filter((r) => r[10]);
-  const sales = (sh.sales7 || []).filter((r) => r[0].slice(0, 10) === S.hDay && (!q || normAr(r[1] + " " + r[7]).includes(q)));
+  const sales = pendSales().concat(sh.sales7 || []).filter((r) => r[0].slice(0, 10) === S.hDay && (!q || normAr(r[1] + " " + r[7]).includes(q)));
   const prof = logRows.reduce((a, r) => a + (+r[6] || 0), 0) + sales.reduce((a, r) => a + (+r[3] || 0), 0);
   const plus = logRows.filter((r) => r[2] > 0).reduce((a, r) => a + r[2], 0), minus = logRows.filter((r) => r[2] < 0).reduce((a, r) => a + r[2], 0);
   const b = (k, t) => `<button data-ht="${k}" class="${tab === k ? "on" : ""}">${t}</button>`;
@@ -2256,15 +2323,15 @@ function historyHtml(sh) {
     <div class="seg">${b("pay", "💳 عمليات الدفع")}${b("acc", "🏦 حركات الحسابات")}${b("sales", "🛒 المبيعات")}</div>`;
   if (tab === "pay") {
     body += `<div class="sect">عدد العمليات: ${payRows.length} • الفواتير: ${fmt(payRows.reduce((a, r) => a + Math.abs(r[2]), 0))} • المرحّل للشكك: ${fmt(payRows.reduce((a, r) => a + (r[10][4] || 0), 0))} • الربح: ${fmt(payRows.reduce((a, r) => a + (+r[6] || 0), 0))}</div><div class="hist">` +
-      payRows.map((r) => { const [txid, req, disc, paid, debt, nm] = r[10]; return `<div data-log="${r[8]}" style="cursor:pointer"><span class="d">${esc(r[0].slice(-8))}</span><span class="n"><b style="color:var(--ink)">${esc(nm || r[4] || "بدون اسم")}</b> • ${esc(r[1])}<br><small>${esc(r[13])}<br>المطلوب ${fmt(req)}${disc ? " • خصم " + fmt(disc) : ""} • دفع ${fmt(paid)}${debt > 0 ? ` • <b style="color:var(--bad)">شكك ${fmt(debt)}</b>` : ""}</small></span><span class="a">${fmt(Math.abs(r[2]))}<small style="display:block;color:var(--ok);font-size:11px">ربح ${fmt(r[6])}</small></span></div>`; }).join("") +
+      payRows.map((r) => { const [txid, req, disc, paid, debt, nm] = r[10]; return `<div data-log="${r[8]}" style="cursor:pointer"${r.pend ? ' class="pendrow"' : ""}><span class="d">${r.pend ? pendMark(r.pend) + "<br>" : ""}${esc(r[0].slice(-8))}</span><span class="n"><b style="color:var(--ink)">${esc(nm || r[4] || "بدون اسم")}</b> • ${esc(r[1])}<br><small>${esc(r[13])}<br>المطلوب ${fmt(req)}${disc ? " • خصم " + fmt(disc) : ""} • دفع ${fmt(paid)}${debt > 0 ? ` • <b style="color:var(--bad)">شكك ${fmt(debt)}</b>` : ""}</small></span><span class="a">${fmt(Math.abs(r[2]))}<small style="display:block;color:var(--ok);font-size:11px">ربح ${fmt(r[6])}</small></span></div>`; }).join("") +
       (payRows.length ? "" : `<div class="n">مفيش عمليات دفع</div>`) + `</div>`;
   } else if (tab === "sales") {
     body += `<div class="sect">${sales.length} فاتورة • ربح ${fmt(sales.reduce((a, r) => a + r[3], 0))}</div><div class="hist">` +
-      sales.map(([ts, c, tot, pf, id, led, debt, items]) => `<div data-sale="${id}" style="cursor:pointer"><span class="d">${esc(ts.slice(11, 16))}<br>#${id}</span><span class="n"><b style="color:var(--ink)">${esc(items)}</b>${c ? "<br>👤 " + esc(c) : ""}${debt > 0 ? ` • 📒 شكك ${fmt(debt)}` : ""}</span><span class="a">${fmt(tot)}<small style="display:block;color:var(--ok);font-size:11px">ربح ${fmt(pf)}</small></span></div>`).join("") +
+      sales.map((r) => { const [ts, c, tot, pf, id, led, debt, items] = r; return `<div data-sale="${id}" style="cursor:pointer"${r.pend ? ' class="pendrow"' : ""}><span class="d">${esc(ts.slice(11, 16))}<br>${r.pend ? pendMark(r.pend) : "#" + id}</span><span class="n"><b style="color:var(--ink)">${esc(items)}</b>${c ? "<br>👤 " + esc(c) : ""}${debt > 0 ? ` • 📒 شكك ${fmt(debt)}` : ""}</span><span class="a">${fmt(tot)}<small style="display:block;color:var(--ok);font-size:11px">ربح ${fmt(pf)}</small></span></div>`; }).join("") +
       (sales.length ? "" : `<div class="n">مفيش مبيعات</div>`) + `</div>`;
   } else {
     body += `<div class="sect">عدد الحركات: ${logRows.length} • داخل: ${fmt(plus)} • خارج: ${fmt(Math.abs(minus))} • ربح اليوم ${fmt(prof)}</div><div class="hist">` +
-      logRows.map((r) => `<div data-log="${r[8]}" style="cursor:pointer"><span class="d">${esc(r[0].slice(-8))}${pendingLogEdit(r[8]) ? "<br>⏳" : ""}</span><span class="n"><b style="color:var(--ink)">${esc(r[1])}</b> • ${esc(r[3])}${r[4] ? " — " + esc(r[4]) : ""}${r[7] === 0 ? " • 🚶 برا الدرج" : ""}<br><small>${esc(r[5])}</small></span>` +
+      logRows.map((r) => `<div data-log="${r[8]}" style="cursor:pointer"${r.pend ? ' class="pendrow"' : ""}><span class="d">${r.pend ? pendMark(r.pend) + "<br>" : ""}${esc(r[0].slice(-8))}${pendingLogEdit(r[8]) ? "<br>⏳" : ""}</span><span class="n"><b style="color:var(--ink)">${esc(r[1])}</b> • ${esc(r[3])}${r[4] ? " — " + esc(r[4]) : ""}${r[7] === 0 ? " • 🚶 برا الدرج" : ""}<br><small>${esc(r[5])}</small></span>` +
         `<span class="a" style="color:${r[2] < 0 ? "var(--bad)" : "var(--ok)"}">${fmt(r[2])}${r[6] ? `<small style="color:var(--ok);display:block;font-size:11px">ربح ${fmt(r[6])}</small>` : ""}</span></div>`).join("") +
       (logRows.length ? "" : `<div class="n">مفيش حركات</div>`) + `</div>`;
   }
@@ -2273,8 +2340,8 @@ function historyHtml(sh) {
 function wireHistory(sh) {
   $("h-day").onchange = () => { S.hDay = $("h-day").value; renderShop(); };
   document.querySelectorAll("[data-ht]").forEach((b) => b.onclick = () => { S.hTab = b.dataset.ht; renderShop(); });
-  document.querySelectorAll("#p-shop [data-log]").forEach((el) => el.onclick = () => { const r = findLog(+el.dataset.log); if (r) openLogEdit(r); });
-  document.querySelectorAll("#p-shop [data-sale]").forEach((el) => el.onclick = () => openSaleCancel(+el.dataset.sale));
+  document.querySelectorAll("#p-shop [data-log]").forEach((el) => el.onclick = () => { if (!+el.dataset.log) { toast(PEND_EDIT, true); return; } const r = findLog(+el.dataset.log); if (r) openLogEdit(r); });
+  document.querySelectorAll("#p-shop [data-sale]").forEach((el) => el.onclick = () => { if (!+el.dataset.sale) { toast(PEND_EDIT, true); return; } openSaleCancel(+el.dataset.sale); });
 }
 
 // ======================= 📊 تقرير اليوم (نفس الكارت في الكمبيوتر) =======================
@@ -2329,11 +2396,11 @@ function wireAccTools(aid) {
 }
 function openAccountLog(aid) {
   const acc = accounts().find((a) => a.id === aid);
-  const rows = (((S.snap && S.snap.shop) || {}).log7 || []).filter((r) => r[9] === aid);
+  const rows = pendLog().concat(((S.snap && S.snap.shop) || {}).log7 || []).filter((r) => r[9] === aid);
   simpleSheet(`<div class="who">📜 سجل ${esc(acc.name)}<small>الرصيد ${fmt(acc.bal)} • آخر أيام • دوس على الحركة تعدّلها</small></div><div class="hist" style="margin-top:10px">` +
-    rows.map((r) => `<div data-al="${r[8]}" style="cursor:pointer"><span class="d">${esc(r[0])}</span><span class="n">${esc(r[3])}${r[4] ? " — " + esc(r[4]) : ""}<br><small>${esc(r[5])}</small></span><span class="a" style="color:${r[2] < 0 ? "var(--bad)" : "var(--ok)"}">${fmt(r[2])}</span></div>`).join("") +
+    rows.map((r) => `<div data-al="${r[8]}" style="cursor:pointer"${r.pend ? ' class="pendrow"' : ""}><span class="d">${r.pend ? pendMark(r.pend) + " " : ""}${esc(r[0])}</span><span class="n">${esc(r[3])}${r[4] ? " — " + esc(r[4]) : ""}<br><small>${esc(r[5])}</small></span><span class="a" style="color:${r[2] < 0 ? "var(--bad)" : "var(--ok)"}">${fmt(r[2])}</span></div>`).join("") +
     (rows.length ? "" : `<div class="n">مفيش حركات في آخر أيام</div>`) + `</div><div class="actions"><button class="btn cancel" id="f-cancel" style="flex:1">رجوع</button></div>`);
-  document.querySelectorAll("[data-al]").forEach((el) => el.onclick = () => { const r = findLog(+el.dataset.al); if (r) openLogEdit(r); });
+  document.querySelectorAll("[data-al]").forEach((el) => el.onclick = () => { if (!+el.dataset.al) { toast(PEND_EDIT, true); return; } const r = findLog(+el.dataset.al); if (r) openLogEdit(r); });
 }
 function openReconcile(aid) {
   const acc = accounts().find((a) => a.id === aid);
@@ -2464,6 +2531,26 @@ function curDrawer(sh) {
 function drPending(day) {
   return pendingOps().filter((o) => (o.kind === "drawer_entry" && o.payload.day === day) || (o.kind === "expense" && o.payload.from_drawer && day === ((S.snap.shop || {}).drawer || {}).day));
 }
+// 💵 كاش عمليات الموبايل اللي لسه مستنية (بيع/صيانة/مرتجع/فواتير/خصم/إضافة رصيد/تحصيل شكك) — بتتحسب في الدرج على طول
+// بنفس قواعد DrawerDB.summary: المخزن ← كاش مبيعات/مرتجعات، الحسابات ← تحصيل/كاش لعملاء (لو الدرج بيحسب الحسابات)، الشكك ← حركة يدوي
+function drPendCash(sh, d) {
+  const z = { sale_in: 0, ref_out: 0, acc_in: 0, acc_out: 0, man_in: 0, man_out: 0, rows: [] };
+  if (d.closed || !sh.drawer || d.day !== sh.drawer.day) return z;
+  for (const o of pendingOps()) {
+    const p = o.payload || {};
+    const add = (key, a, di, k, n) => { a = r2(a); if (!(a > 0.004)) return; z[key] = r2(z[key] + a); z.rows.push({ pend: true, ts: pendMark(o.status) + " " + localStamp(o.created_at).slice(6), k, di, a, n: n || "", c: 1 }); };
+    if (o.kind === "ledger_tx") { if (p.cash && p.kind2 !== "disc") { if (p.type === "عليه") add("man_in", +p.amount, 1, "تحصيل شكك", p.name); else add("man_out", +p.amount, -1, "مديونية شكك (كاش)", p.name); } continue; }
+    if (!p.in_drawer) continue;
+    if (o.kind === "sale") add("sale_in", (+p.total || 0) - (+p.debt || 0), 1, "🛒 بيع", p.customer);
+    if (o.kind === "service") add("sale_in", p.paid === null || p.paid === undefined ? +p.price : Math.min(+p.paid, +p.price), 1, "🔧 " + (p.name || "صيانة"), p.customer);
+    if (o.kind === "sale_return" && !p.to_debt) add("ref_out", +p.total, -1, "↩ مرتجع", p.customer);
+    if (!d.use_acc) continue;
+    if (o.kind === "pay_bill") add("acc_in", payMath(+p.bill, +p.required, +p.discount || 0, p.paid === null || p.paid === undefined ? null : +p.paid).collected, 1, "💳 دفع فاتورة", `${p.name || ""} — ${accNameOf(p.acc_id)}`);
+    if (o.kind === "account_op" && p.mode === "deduct" && !p.personal) add("acc_in", +p.paid, 1, "💳 خصم", `${p.name || "بدون اسم"} — ${accNameOf(p.acc_id)}`);
+    if (o.kind === "account_op" && p.mode === "add") add("acc_out", +p.delivered, -1, "💸 إضافة رصيد", `${p.name || "بدون اسم"} — ${accNameOf(p.acc_id)}`);
+  }
+  return z;
+}
 function drawerHtml(sh) {
   const d = curDrawer(sh);
   if (!d.day || d.error) return `<div class="empty">الدرج مش متاح دلوقتي — حدّث البرنامج على الكمبيوتر</div>`;
@@ -2476,13 +2563,17 @@ function drawerHtml(sh) {
   for (const o of pend) { const neg = o.kind === "expense" || /مصروف|سحب|شراء|سداد|خارج/.test(o.payload.label || ""); if (o.payload.cash === false) continue; if (neg) pout += +o.payload.amount; else pin += +o.payload.amount; }
   const pOpen = pendingOps().find((o) => o.kind === "drawer_opening" && o.payload.day === d.day);
   const opening = pOpen ? +pOpen.payload.opening : d.opening;
-  const expected = r2(d.expected + (opening - d.opening) + pin - pout);
-  const net = r2((d.net || 0) + pin - pout);
+  const z = drPendCash(sh, d);
+  pin = r2(pin + z.man_in); pout = r2(pout + z.man_out);
+  const zd = z.sale_in - z.ref_out + z.acc_in - z.acc_out;
+  const expected = r2(d.expected + (opening - d.opening) + pin - pout + zd);
+  const net = r2((d.net || 0) + pin - pout + zd);
   const card = (ic, t, v, col, big) => `<div class="dcard${big ? " big" : ""}"><div class="t">${ic} ${t}</div><div class="v" style="color:${col || "#263238"}">${fmt(v)}</div></div>`;
   const rows = [];
   for (const [id, ts, k, di, a, n, c, tx] of (d.entries || [])) rows.push({ id, ts, k, di, a, n, c, tx });
   if (d.use_acc) for (const [ts, acc, pa, v, lid] of (d.given || [])) rows.push({ lid, ts: (ts || "").slice(0, 10) === d.day ? (ts || "").slice(11) : (ts || "").slice(5), k: "💸 إضافة رصيد (تلقائي)", di: -1, a: v, n: `${pa || "بدون اسم"} — ${acc}`, c: 1 });
   for (const o of pend) rows.push({ pend: true, ts: "⏳", k: o.kind === "expense" ? "مصروف" : (o.payload.label || "").replace(/^\S+\s/, ""), di: (o.kind === "expense" || /مصروف|سحب|شراء|سداد|خارج/.test(o.payload.label || "")) ? -1 : 1, a: +o.payload.amount, n: o.payload.note || o.payload.category || "", c: o.payload.cash !== false });
+  rows.push(...z.rows);      // بعد حركات الكمبيوتر عشان ترتيب الدوس (wireDrawer) ما يتلخبطش
   const info = [];
   if (d.home) info.push(`🏠 سحبت: ${fmt(d.home)} (مش محسوبة في صافي النهاردة)`);
   if (d.noncash) info.push(`ℹ حركات مش كاش (مش داخلة في الحساب): ${fmt(d.noncash)}`);
@@ -2492,8 +2583,8 @@ function drawerHtml(sh) {
   return `<div class="dnav"><button id="dr-prev" ${ix > 0 ? "" : "disabled"}>◀ اللي قبله</button><b>📅 ${esc(d.day)}${ix === days.length - 1 ? "" : ""}</b><button id="dr-next" ${ix < days.length - 1 ? "" : "disabled"}>اللي بعده ▶</button></div>
     <div class="dnav2"><button id="dr-hist">📅 سجل الأيام</button><button id="dr-exp">💸 المصاريف</button><span class="${closed ? "cl" : "op"}">${closed ? "✅ مقفول" : "🟢 مفتوح"}</span></div>
     <div class="dgrid">
-      ${card("🏳", "افتتاحي الدرج", opening)}${card("🛒", "كاش مبيعات المخزن", d.sale_in, "#2E7D32")}${card("↩", "كاش مرتجعات", d.ref_out, "#C62828")}
-      ${d.use_acc ? card("💳", "تحصيل عمليات الحسابات", d.acc_in, "#2E7D32") + card("💸", "كاش لعملاء (إضافة رصيد)", d.acc_out, "#C62828") : ""}
+      ${card("🏳", "افتتاحي الدرج", opening)}${card("🛒", "كاش مبيعات المخزن", r2(d.sale_in + z.sale_in), "#2E7D32")}${card("↩", "كاش مرتجعات", r2(d.ref_out + z.ref_out), "#C62828")}
+      ${d.use_acc ? card("💳", "تحصيل عمليات الحسابات", r2(d.acc_in + z.acc_in), "#2E7D32") + card("💸", "كاش لعملاء (إضافة رصيد)", r2(d.acc_out + z.acc_out), "#C62828") : ""}
       ${card("➕", "داخل يدوي", r2(d.man_in + pin), "#2E7D32")}${card("➖", "خارج يدوي", r2(d.man_out + pout), "#C62828")}
       ${card("📊", "صافي النهاردة", net, net < 0 ? "#C62828" : "#2E7D32")}${card("🧮", "المفروض يبقى في الدرج", expected, expected < 0 ? "#C62828" : "#4A148C", true)}
     </div>
