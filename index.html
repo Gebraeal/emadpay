@@ -195,6 +195,11 @@
   #print-area { display: none; }
   @media print {
     @page { size: A5; margin: 10mm; }
+    #print-area .st { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    #print-area .st th, #print-area .st td { border: 1px solid #999; padding: 6px; text-align: center; font-size: 13px; }
+    #print-area .st th { background: #E65100 !important; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #print-area .st tr:nth-child(odd) td { background: #FFF3E0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #print-area .st td.n { text-align: right; font-weight: bold; font-size: 14px; }
     body > *:not(#print-area) { display: none !important; }
     #print-area { display: block; direction: rtl; font-family: Arial, sans-serif; color: #333; background: #fff; }
     #print-area h2, #print-area h3 { text-align: center; color: #2c3e50; margin: 4px 0; }
@@ -335,6 +340,18 @@
   .invbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
   .ib { background: var(--l); color: var(--c); border: 2px solid var(--c); border-radius: 8px; padding: 10px 6px; font-weight: 800; font-size: 13.5px; }
   .ib.on { background: var(--c); color: #fff; }
+  /* 🛒 قائمة النواقص (نفس ShortListDialog في الكمبيوتر) */
+  .slw { flex: 1; min-height: 0; overflow: auto; border: 1px solid #ccc; background: #fff; }
+  .sltab { border-collapse: collapse; min-width: 100%; font-size: 13px; font-weight: 800; }
+  .sltab th { position: sticky; top: 0; background: #E65100; color: #fff; padding: 7px 6px; white-space: nowrap; z-index: 1; }
+  .sltab td { border-bottom: 1px solid #E0E0E0; padding: 8px 6px; text-align: center; white-space: nowrap; background: #FFF3CD; }
+  .sltab td.n { text-align: right; font-size: 15px; white-space: normal; min-width: 150px; position: sticky; right: 0; }
+  .sltab tr.z td { background: #FFCDD2; } .sltab tr.x td { background: #E3F2FD; }
+  .sltab tr.on td { background: #1565C0 !important; color: #fff !important; }
+  .sltab td.c { color: #C62828; } .sltab td.w { color: #1565C0; }
+  .slbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .slbtns button { border-radius: 8px; padding: 11px 4px; font-weight: 900; font-size: 14px; color: #fff; }
+  .slhint { font-size: 14px; font-weight: 800; }
   .ihead, .irow { display: grid; grid-template-columns: 1.7fr 1fr .8fr .8fr .8fr .7fr .6fr; gap: 3px; padding: 8px 4px; font-size: 11.5px; align-items: center; text-align: center; }
   .ihead { background: #6A1B9A; color: #fff; font-weight: 800; } .irow { border-top: 1px solid #F0F0F0; font-weight: 700; cursor: pointer; }
   .irow span:first-child { text-align: right; } .irow small { display: block; color: var(--muted); font-size: 10.5px; direction: ltr; text-align: right; }
@@ -774,7 +791,7 @@ function render() {
   $("home").classList.toggle("hidden", !home);
   $("screen").classList.toggle("hidden", home);
   if (home) {
-    renderHome(); fillStmt();
+    renderHome(); fillStmt(); fillShortList();
     // أول ما التطبيق يفتح: الشاشة تطلع لفوق والحسابات تبقى أول حاجة قدامك (الزراير والكروت فوق، تنزل لهم بسحبة)
     if (!S.didScroll && S.snap && $("v-app") && !$("v-app").classList.contains("hidden")) {
       S.didScroll = true;
@@ -792,7 +809,7 @@ function render() {
   $("q2").style.borderColor = S.tab === "ledger" ? "#27ae60" : "";
   $("q2").placeholder = S.shopTab === "today" && S.tab === "shop" ? "🔎 اسم / رقم / حساب" : S.tab === "ledger" ? (S.ledArch ? "🔍 بحث في الأرشيف بالاسم أو الشهرة..." : "🔍 بحث بالاسم أو اسم الشهرة (اضغط هنا للبحث)...") : S.shopTab === "store" ? (S.storeMode === "sales" ? "🔎 اسم العميل أو رقم الفاتورة" : "🔎 بحث: اسم / باركود / تصنيف") : "🔎 a12 / A15 / CPH2185";
   if (S.tab === "ledger") renderLedger();
-  fillStmt();
+  fillStmt(); fillShortList();
   if (S.tab === "shop") renderShop();
   if (S.tab === "exp") renderExpenses();
   if (S.tab === "ops") renderOps();
@@ -900,7 +917,9 @@ function renderOps() {
       drawer_opening: () => `💵 افتتاحي ${esc(p.day)} = ${fmt(p.opening)}`, drawer_entry: () => `💵 ${esc((p.label || "").replace(/^\S+\s/, ""))} ${fmt(p.amount)}`,
       drawer_entry_delete: () => `🗑 مسح من الدرج: ${esc(p.title || "")} ${fmt(p.amount)}`, drawer_reopen: () => `🔓 فتح يوم ${esc(p.day)}`,
       product_save: () => `${p.pid ? "✏️" : "➕"} صنف: ${esc(p.name)} • ${fmt(p.price)}`, product_receive: () => `📦 استلام ${esc(p.name)} ×${fmt(p.qty)}`,
-      product_delete: () => `🗑 مسح صنف: ${esc(p.name)}`, sale_cancel: () => `↩ إلغاء فاتورة #${p.sale_id} ${fmt(p.expect_total)}`,
+      product_delete: () => `🗑 مسح صنف: ${esc(p.name)}`,
+      shortlist: () => p.act === "add" ? `🛒 إضافة للنواقص: ${esc(p.name)}${p.want ? " ×" + fmt(p.want) : ""}` : p.act === "edit" ? `🛒 النواقص: ${esc(p.name || "")} المطلوب ${fmt(p.want)}`
+        : p.mode === "delete" ? `🗑 حذف من المخزن (النواقص): ${esc(p.name || "")}` : p.mode === "off" ? `🚫 ما يظهرش ناقص: ${esc(p.name || "")}` : `✖ شيل من النواقص${p.name ? ": " + esc(p.name) : ""}`, sale_cancel: () => `↩ إلغاء فاتورة #${p.sale_id} ${fmt(p.expect_total)}`,
       screen_save: () => `📱 ${p.mid ? "تعديل" : "موديل جديد"}: ${esc(p.brand || "")} ${esc(p.name)} — راك ${esc(p.rack)}`, screen_delete: () => `🗑 مسح موديل: ${esc(p.name)}`,
       screen_rack_note: () => `📝 ملاحظة راك ${esc(p.rack)}`,
       account_reconcile: () => `✏️ ضبط رصيد ${esc(p.acc_name || "")} ← ${fmt(p.real)}`, account_rename: () => `🏷 اسم الحساب ← ${esc(p.name)}`,
@@ -2119,12 +2138,15 @@ function wireCashier() {
 const INV_SORTS = ["↕ الأحدث", "↕ الأقدم", "↕ الأغلى", "↕ الأرخص", "↕ أ → ي", "↕ الأكثر كمية", "↕ الأقل كمية"];
 function inventoryHtml(sh, q) {
   const mq = sh.min_qty || {};
-  let pr = ((S.snap && S.snap.products) || []).filter((p) => !pendingOps().some((o) => o.kind === "product_delete" && o.payload.pid === p[0]));
+  let pr = ((S.snap && S.snap.products) || []).filter((p) => !pendingOps().some((o) => (o.kind === "product_delete" || (o.kind === "shortlist" && o.payload.mode === "delete")) && o.payload.pid === p[0]));
   const cats = [...new Set(pr.map((p) => p[2]).filter(Boolean))].sort();
   if (q) { const tk = normAr(q).split(" ").filter(Boolean); const dg = q.replace(/\D/g, ""); pr = pr.filter((p) => tk.every((t) => normAr(p[1] + " " + p[2]).includes(t)) || (dg.length >= 4 && String(p[6] || "").includes(dg))); }
   if (S.invCat) pr = pr.filter((p) => p[2] === S.invCat);
   const qty = (p) => r2(p[4] - pendingQty(p[0]));
-  if (S.invLow) pr = pr.filter((p) => qty(p) <= (+mq[String(p[0])] || 0));
+  if (S.invLow) {     // نفس «الناقص بس» في الكمبيوتر: حد التنبيه + المجموعات + اللي متعلّم ناقص (من قائمة النواقص)
+    const ss = sh.shortlist ? new Set(sh.shortlist.filter((r) => r[1]).map((r) => r[1])) : null;
+    pr = pr.filter((p) => (ss ? ss.has(p[0]) : false) || (+mq[String(p[0])] > 0 && qty(p) <= +mq[String(p[0])]) || (!ss && qty(p) <= 0));
+  }
   const srt = S.invSort || 0;
   const f = [(a, b) => b[0] - a[0], (a, b) => a[0] - b[0], (a, b) => b[3] - a[3], (a, b) => a[3] - b[3], (a, b) => (a[1] || "").localeCompare(b[1] || "", "ar"), (a, b) => qty(b) - qty(a), (a, b) => qty(a) - qty(b)][srt];
   pr.sort(f);
@@ -2132,7 +2154,8 @@ function inventoryHtml(sh, q) {
   return `<input id="i-q" class="tsearch" placeholder="🔎 بحث: اسم / باركود / تصنيف" value="${esc(S.invQ || "")}" autocomplete="off">
     <div class="invbar"><button id="i-new" class="ib" style="--c:#2E7D32;--l:#E8F5E9">➕ صنف جديد</button><button id="i-low" class="ib ${S.invLow ? "on" : ""}" style="--c:#E65100;--l:#FFF3E0">⚠️ الناقص بس</button>
       <select id="i-cat" class="ib" style="--c:#6A1B9A;--l:#F3E5F5"><option value="">كل التصنيفات</option>${cats.map((c) => `<option ${c === S.invCat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
-      <select id="i-sort" class="ib" style="--c:#1565C0;--l:#E3F2FD">${INV_SORTS.map((t, i) => `<option value="${i}" ${i === srt ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <select id="i-sort" class="ib" style="--c:#1565C0;--l:#E3F2FD">${INV_SORTS.map((t, i) => `<option value="${i}" ${i === srt ? "selected" : ""}>${t}</option>`).join("")}</select>
+      <button id="i-short" class="ib on" style="--c:#E65100;--l:#FFF3E0;grid-column:1/-1">🛒 قائمة النواقص (${shortView().length})</button></div>
     <div class="sect">${pr.length} صنف • دوس على الصنف تعدّله أو تستلم بضاعة</div>
     <div class="ctable"><div class="ihead"><span>المنتج</span><span>التصنيف</span><span>الشراء</span><span>البيع</span><span>الكمية</span><span>حد التنبيه</span><span>الراكة</span></div>` +
     newP.map((o) => `<div class="irow" style="opacity:.55"><span>⏳ ${esc(o.payload.name)}</span><span>${esc(o.payload.category || "")}</span><span>${fmt(o.payload.cost)}</span><span>${fmt(o.payload.price)}</span><span>${fmt(o.payload.qty)}</span><span></span><span></span></div>`).join("") +
@@ -2194,6 +2217,7 @@ function wireStore(sh) {
   if (m === "inv") {
     $("i-new").onclick = () => openProductEdit(null);
     $("i-low").onclick = () => { S.invLow = !S.invLow; renderShop(); };
+    $("i-short").onclick = openShortList;
     $("i-cat").onchange = (e) => { S.invCat = e.target.value; renderShop(); };
     $("i-sort").onchange = (e) => { S.invSort = +e.target.value; renderShop(); };
     document.querySelectorAll("[data-ip]").forEach((el) => el.onclick = () => openProductEdit(+el.dataset.ip));
@@ -2208,6 +2232,185 @@ function wireStore(sh) {
     $("r-rng").onchange = (e) => { S.repRange = +e.target.value; renderShop(); };
     if ($("r-loss")) $("r-loss").onclick = openWriteOffs;
   }
+}
+
+// ======================= 🛒 قائمة النواقص (= ShortListDialog في الكمبيوتر) =======================
+// صف: [key، pid، xid، الاسم، التصنيف، الموجود، حد التنبيه، المطلوب، ملاحظة، آخر سعر شراء، تاريخه، آخر مورد، سعر البيع، ليه، auto، mark]
+const SL_HEAD = ["م", "الصنف", "التصنيف", "الموجود", "حد التنبيه", "المطلوب", "آخر سعر شراء", "تاريخ آخر شراء", "آخر مورد", "سعر البيع", "سعر النهارده", "ملاحظة", "ليه في النواقص"];
+const SL_PRINT = [0, 1, 3, 5, 6, 8, 10, 11];
+function shortView() {
+  const sh = (S.snap && S.snap.shop) || {};
+  let rows = (sh.shortlist || []).map((r) => r.slice());
+  for (const o of pendingOps()) {
+    const p = o.payload || {};
+    if (o.kind === "product_delete" || o.kind === "product_receive") rows = rows.filter((r) => r[1] !== p.pid);
+    if (o.kind !== "shortlist") continue;
+    const key = p.pid ? "p" + p.pid : p.xid ? "x" + p.xid : null;
+    if (p.act === "remove") rows = rows.filter((r) => r[0] !== key);
+    else if (p.act === "edit") rows.forEach((r) => { if (r[0] === key) { r[7] = +p.want || 0; r[8] = p.note || ""; if (p.xid && p.name) r[3] = p.name; r.pend = o.status; } });
+    else if (p.act === "add") {
+      const k = normAr(p.name || "");
+      const ex = rows.find((r) => normAr(r[3]) === k);
+      if (ex) { ex[7] = +p.want || 0; ex[8] = p.note || ""; ex.pend = o.status; continue; }
+      const pr = ((S.snap && S.snap.products) || []).find((x) => normAr(x[1]) === k);
+      const r = pr ? ["n" + o.id, null, null, pr[1], pr[2] || "", r2(pr[4] - pendingQty(pr[0])), "", +p.want || 0, p.note || "", pr[7], "", "", pr[3], "📝 علامتك", 0, 1]
+        : ["n" + o.id, null, null, p.name, "", null, "", +p.want || 0, p.note || "", null, "", "", null, "🆕 مش في المخزن", 0, 0];
+      r.pend = o.status; rows.push(r);
+    }
+  }
+  return rows;
+}
+function slRows(rows) {   // نفس shortlist_rows: صفوف الإكسل/الطباعة بترتيب SL_HEAD
+  return rows.map((r, i) => [i + 1, r[3], r[4], r[5] == null ? "" : r[5], r[6], r[7] || "", r[9] == null ? "" : r[9], r[10], r[11], r[12] == null ? "" : r[12], "", r[8], r[13]]);
+}
+function openShortList() {
+  S.sl = { sel: null, q: "" };
+  qwin("qw-sl", "🛒 قائمة النواقص", `<div id="sl-body" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0"></div>`, true);
+  fillShortList();
+}
+function fillShortList() {
+  const host = $("sl-body"); if (!host || !S.sl) return;
+  const typing = document.activeElement && document.activeElement.id === "sl-q" ? document.activeElement.selectionStart : null;
+  const scr = host.querySelector(".slw") ? [host.querySelector(".slw").scrollTop, host.querySelector(".slw").scrollLeft] : null;
+  const all = shortView();
+  const tk = normAr(S.sl.q || "").split(" ").filter(Boolean);
+  const rows = all.filter((r) => !tk.length || tk.every((t) => normAr(`${r[3]} ${r[4]} ${r[8]} ${r[11]}`).includes(t)));
+  host.innerHTML = `<div class="slhint" style="color:#E65100;font-size:17px">🛒 قائمة النواقص: ${all.length} صنف${rows.length !== all.length ? ` (ظاهر ${rows.length})` : ""}</div>
+    <input id="sl-q" class="tsearch" style="margin:0" placeholder="🔎 بحث في النواقص" value="${esc(S.sl.q || "")}" autocomplete="off">
+    <div class="slw"><table class="sltab"><thead><tr>${["الصنف", "التصنيف", "الموجود", "حد التنبيه", "المطلوب", "آخر سعر شراء", "تاريخه", "آخر مورد", "ملاحظة", "ليه"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r) => `<tr data-sl="${esc(r[0])}" class="${r[2] || (r[1] == null && r[5] == null) ? "x" : r[5] != null && r[5] <= 0 ? "z" : ""}${S.sl.sel === r[0] ? " on" : ""}"${r.pend ? ' style="opacity:.7"' : ""}>
+      <td class="n">${r.pend ? pendMark(r.pend) + " " : ""}${esc(r[3])}</td><td>${esc(r[4] || "")}</td><td>${r[5] == null ? "" : fmt(r[5])}</td><td>${esc(r[6] || "")}</td>
+      <td class="w">${r[7] ? fmt(r[7]) : ""}</td><td class="c">${r[9] == null ? "" : fmt(r[9])}</td><td>${esc(r[10] || "")}</td><td>${esc(r[11] || "")}</td><td>${esc(r[8] || "")}</td><td>${esc(r[13] || "")}</td></tr>`).join("") +
+    `</tbody></table></div>
+    <div class="sttl">دوسة على الصنف = تختاره • دوسة تانية = تكتب الكمية اللي عايزها وملاحظة • الأصناف اللي بتستلمها بتتشال من القايمة لوحدها</div>
+    <div class="slbtns"><button id="sl-add" style="background:#2E7D32">➕ إضافة للنواقص</button><button id="sl-edit" style="background:#1565C0">✏️ المطلوب / ملاحظة</button>
+      <button id="sl-rm" style="background:#C62828">✖ شيل / حذف</button><button id="sl-x" style="background:#00897B">📤 إكسل</button>
+      <button id="sl-pr" style="background:#6A1B9A;grid-column:1/-1">🖨 طباعة / PDF</button></div>`;
+  const q = $("sl-q");
+  if (typing !== null) { q.focus(); try { q.setSelectionRange(typing, typing); } catch (e) {} }
+  if (scr) { const w = host.querySelector(".slw"); w.scrollTop = scr[0]; w.scrollLeft = scr[1]; }
+  q.oninput = () => { S.sl.q = q.value; const pos = q.selectionStart; fillShortList(); const n = $("sl-q"); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+  const cur = () => rows.find((r) => r[0] === S.sl.sel);
+  host.querySelectorAll("[data-sl]").forEach((el) => el.onclick = () => {
+    const k = el.dataset.sl;
+    if (S.sl.sel === k) { slEdit(cur()); return; }
+    S.sl.sel = k; host.querySelectorAll("[data-sl]").forEach((x) => x.classList.toggle("on", x === el));
+  });
+  $("sl-add").onclick = () => slEdit(null);
+  $("sl-edit").onclick = () => { const r = cur(); if (!r) { alert("اختار الصنف الأول."); return; } slEdit(r); };
+  $("sl-rm").onclick = () => { const r = cur(); if (!r) { alert("اختار الصنف اللي عايز تشيله الأول."); return; } slRemove(r); };
+  $("sl-x").onclick = () => { if (!all.length) { alert("قائمة النواقص فاضية."); return; } slExcel(all); };
+  $("sl-pr").onclick = () => { if (!all.length) { alert("قائمة النواقص فاضية."); return; } slPrint(all); };
+}
+function slEdit(r) {   // = ShortItemDialog
+  if (r && !r[1] && !r[2]) { toast(PEND_EDIT, true); return; }
+  const prods = ((S.snap && S.snap.products) || []);
+  const el = qwin("qw-sli", r ? "✏️ صنف في النواقص" : "➕ إضافة للنواقص", `<div class="qform" style="margin-top:0">
+    <input class="qin" id="si-n" list="si-dl" placeholder="اسم الصنف (من المخزن أو حاجة جديدة مش موجودة)" value="${r ? esc(r[3]) : ""}" ${r && r[1] ? "readonly" : ""} autocomplete="off">
+    <datalist id="si-dl">${r ? "" : prods.map((p) => `<option value="${esc(p[1])}">`).join("")}</datalist>
+    <div class="slhint" id="si-h"></div>
+    <input class="qin" id="si-w" inputmode="decimal" placeholder="الكمية اللي عايزها (اختياري)" value="${r && r[7] ? esc(String(r[7])) : ""}">
+    <input class="qin" id="si-t" placeholder="ملاحظة (اللون، النوع، من مين…) — اختياري" value="${r ? esc(r[8] || "") : ""}">
+    <div class="qbtns"><button class="qok" id="si-ok" style="background:#E65100;color:#fff;border-color:#E65100">💾 حفظ</button><button class="qno" id="si-no">إلغاء</button></div></div>`);
+  const hint = () => {
+    const h = $("si-h");
+    if (r && r[1]) { h.style.color = "#1B5E20"; h.textContent = `📦 في المخزن: ${fmt(r[5])} • آخر سعر شراء ${fmt(r[9] || 0)}`; return; }
+    const t = $("si-n").value.trim(), p = t ? prods.find((x) => normAr(x[1]) === normAr(t)) : null;
+    if (p) { h.style.color = "#1B5E20"; h.textContent = `✅ موجود في المخزن (الكمية ${fmt(r2(p[4] - pendingQty(p[0])))} • آخر سعر شراء ${fmt(p[7])}) — هيتعلّم ناقص`; }
+    else if (t) { h.style.color = "#E65100"; h.textContent = "🆕 مش موجود في المخزن — هيتكتب في قائمة النواقص بس"; }
+    else h.textContent = "";
+  };
+  $("si-n").oninput = hint; hint();
+  $("si-no").onclick = () => qclose("qw-sli");
+  $("si-ok").onclick = () => {
+    const name = $("si-n").value.trim(), wt = $("si-w").value.trim(), w = wt ? toNum(wt) : 0, note = $("si-t").value.trim();
+    if (!name) { alert("اكتب اسم الصنف."); return; }
+    if (!(w >= 0)) { alert("الكمية رقم مش مفهوم."); return; }
+    qclose("qw-sli");
+    if (r) pushOpQuiet("shortlist", { act: "edit", pid: r[1], xid: r[2], name, want: r2(w), note });
+    else pushOpQuiet("shortlist", { act: "add", name, want: r2(w), note });
+    toast(r ? "✏️ اتعدّل" : "🛒 اتضاف للنواقص"); render(); fillShortList();
+  };
+}
+function slRemove(r) {
+  if (!r[1] && !r[2]) { toast(PEND_EDIT, true); return; }
+  const done = (payload, msg) => { qclose("qw-slr"); S.sl.sel = null; pushOpQuiet("shortlist", payload); toast(msg); render(); fillShortList(); };
+  if (r[2]) { if (confirm(`تشيل «${r[3]}» من قائمة النواقص؟`)) { pushOpQuiet("shortlist", { act: "remove", xid: r[2], name: r[3] }); S.sl.sel = null; toast("✖ اتشال من النواقص"); render(); fillShortList(); } return; }
+  const auto = !!r[14], mark = !!r[15], b = [];
+  if (mark && !auto) b.push(["mark", "✖ شيله من النواقص (علامتي بس)", "#1565C0"]);
+  if (auto) { if (mark) b.push(["mark", "✖ شيل علامتي بس (هيفضل ناقص بحد التنبيه)", "#1565C0"]); b.push(["off", "🚫 ما يظهرش في النواقص تاني<br><small>(يلغي حد التنبيه — الصنف يفضل في المخزن)</small>", "#E65100"]); }
+  b.push(["delete", "🗑 احذف الصنف من المخزن خالص<br><small>(الفواتير القديمة بتفضل زي ما هي)</small>", "#C62828"]);
+  qwin("qw-slr", "✖ شيل / حذف", `<div class="qmsg" style="font-size:16px;font-weight:900">«${esc(r[3])}» — تعمل إيه؟</div>
+    <div class="slbtns" style="grid-template-columns:1fr">${b.map(([k, t, c]) => `<button data-rm="${k}" style="background:${c}">${t}</button>`).join("")}<button id="slr-no" style="background:#EEEEEE;color:#212121">رجوع</button></div>`);
+  $("slr-no").onclick = () => qclose("qw-slr");
+  document.querySelectorAll("[data-rm]").forEach((x) => x.onclick = () => {
+    const mode = x.dataset.rm;
+    if (mode === "delete" && !confirm(`تحذف «${r[3]}» من المخزن خالص؟` + ((r[5] || 0) > 0 ? `\n\n⚠️ البرنامج لسه شايف منه ${fmt(r[5])} في المخزن.` : ""))) return;
+    done({ act: "remove", pid: r[1], mode, name: r[3] }, { mark: "✖ اتشال من النواقص", off: "🚫 مش هيظهر ناقص تاني", delete: "🗑 هيتحذف من المخزن" }[mode]);
+  });
+}
+function slPrint(rows) {   // = shortlist_html: ورقة A4 وعمود «سعر النهارده» فاضي
+  const d = slRows(rows), now = new Date(), h = now.getHours();
+  const when = `${localDay()} ${p2(h % 12 || 12)}:${p2(now.getMinutes())} ${h < 12 ? "AM" : "PM"}`;
+  const v = (x) => typeof x === "number" ? fmt(x) : esc(String(x || ""));
+  const html = `<h2 style="color:#E65100">🛒 قائمة النواقص</h2><div style="text-align:center">${d.length} صنف  •  ${when}</div>
+    <table class="st"><tr>${SL_PRINT.map((c) => `<th>${SL_HEAD[c]}</th>`).join("")}</tr>` +
+    d.map((r) => `<tr>${SL_PRINT.map((c) => `<td${c === 1 ? ' class="n"' : ""}>${v(r[c])}</td>`).join("")}</tr>`).join("") + `</table>`;
+  let pa = $("print-area"); if (!pa) { pa = document.createElement("div"); pa.id = "print-area"; document.body.appendChild(pa); }
+  pa.innerHTML = html;
+  let ps = $("pg-a4"); if (!ps) { ps = document.createElement("style"); ps.id = "pg-a4"; document.head.appendChild(ps); }
+  ps.textContent = "@media print { @page { size: A4; margin: 10mm; } }";      // الورقة دي A4 (كشف الحساب A5)
+  const t = document.title; document.title = "النواقص " + localDay();
+  setTimeout(() => { window.print(); document.title = t; ps.textContent = ""; }, 50);
+}
+// 📤 نفس ملف الإكسل بتاع الكمبيوتر (write_shortlist_xlsx) — zip من غير ضغط
+function slXlsx(title, head, rows) {
+  const X = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const col = (i) => { let s = ""; i += 1; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const cell = (ref, v, st) => v === "" || v == null ? `<c r="${ref}" s="${st}"/>` : typeof v === "number" ? `<c r="${ref}" s="${st}"><v>${v}</v></c>`
+    : `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+  const n = head.length;
+  const widths = head.map((h, i) => Math.max(6, Math.min(45, Math.max(String(h).length + 4, ...rows.map((r) => String(r[i] ?? "").length + 3)))));
+  const data = [`<row r="1" ht="30" customHeight="1">${cell("A1", title, 1)}</row>`, `<row r="2" ht="24" customHeight="1">` + head.map((h, i) => cell(col(i) + "2", h, 2)).join("") + "</row>"]
+    .concat(rows.map((r, k) => `<row r="${k + 3}" ht="22" customHeight="1">` + head.map((_, i) => cell(col(i) + (k + 3), r[i] ?? "", typeof r[i] === "number" ? 4 : 3)).join("") + "</row>"));
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${data.join("")}</sheetData><mergeCells count="1"><mergeCell ref="A1:${col(n - 1)}1"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.##"/></numFmts><fonts count="3"><font><sz val="12"/><name val="Arial"/></font><font><b/><sz val="12"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="16"/><color rgb="FFE65100"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE65100"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF9E9E9E"/></left><right style="thin"><color rgb="FF9E9E9E"/></right><top style="thin"><color rgb="FF9E9E9E"/></top><bottom style="thin"><color rgb="FF9E9E9E"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center" wrapText="1"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const R = "http://schemas.openxmlformats.org/package/2006/relationships", O = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const files = [
+    ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+    ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${R}"><Relationship Id="rId1" Type="${O}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${O}"><sheets><sheet name="النواقص" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'النواقص'!$2:$2</definedName></definedNames></workbook>`],
+    ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${R}"><Relationship Id="rId1" Type="${O}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${O}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml", styles], ["xl/worksheets/sheet1.xml", sheet]];
+  return zipStore(files);
+}
+function zipStore(files) {
+  const enc = new TextEncoder(), T = [];
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+  const crc = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const parts = [], cen = []; let off = 0;
+  const u16 = (v) => [v & 255, (v >>> 8) & 255], u32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), db = enc.encode(text), c = crc(db);
+    const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0)];
+    parts.push(new Uint8Array(head), nb, db);
+    cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(db.length), ...u32(db.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += head.length + nb.length + db.length;
+  }
+  const csize = cen.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), ...u16(0)]);
+  return new Blob([...parts, ...cen, end], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+async function slExcel(rows) {
+  const name = `النواقص ${localDay()}.xlsx`;
+  const blob = slXlsx(`🛒 قائمة النواقص — ${localDay()}`, SL_HEAD, slRows(rows));
+  try {
+    const f = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast("📤 اتحفظ: " + name);
 }
 
 function openProductEdit(pid) {
