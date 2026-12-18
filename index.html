@@ -792,7 +792,7 @@ function pendSales() {
     const ts = `${localDay(o.created_at)} ${p2(new Date(o.created_at).getHours())}:${p2(new Date(o.created_at).getMinutes())}`;
     let r = null;
     if (o.kind === "sale") r = [ts, p.customer || "", r2(p.total), r2(p.profit), 0, p.ledger_id ? 1 : 0, r2(p.debt || 0), (p.items || []).map((it) => `${it[1]} ×${it[2]}`).join(" + ").slice(0, 120), p.in_drawer === false ? 1 : 0];
-    if (o.kind === "sale_return") r = [ts, p.customer || "", -r2(p.total), 0, 0, 0, 0, (p.items || []).map((it) => `${it[1]} ×${it[2]}`).join(" + ").slice(0, 120), p.in_drawer === false ? 1 : 0];
+    if (o.kind === "sale_return") r = [ts, p.customer || "", -r2(p.total), 0, 0, 0, 0, (p.items || []).map((it) => `${it[1]} ×${it[2]}`).join(" + ").slice(0, 120), p.in_drawer === false ? 1 : 0, p.return_of ? `مرتجع فاتورة ${p.return_of}` : ""];
     if (o.kind === "service") { const d = p.paid === null || p.paid === undefined ? 0 : Math.max(0, r2(+p.price - p.paid)); r = [ts, p.customer || "", r2(p.price), r2(p.profit), 0, d ? 1 : 0, d, `🔧 ${p.name || "صيانة"}`, p.in_drawer === false ? 1 : 0]; }
     if (r) { r.pend = o.status; out.push(r); }
   }
@@ -2287,9 +2287,9 @@ function salesHtml(sh, q) {
   return `<div class="sortrow"><select id="s-rng" style="flex:0 0 38%">${["اليوم", "آخر 7 أيام", "الشهر ده"].map((t, i) => `<option value="${i}" ${i === rng ? "selected" : ""}>${t}</option>`).join("")}</select><input id="s-q" class="tsearch" style="margin:0" placeholder="🔎 اسم العميل أو رقم الفاتورة" value="${esc(S.salesQ || "")}" autocomplete="off"></div><div class="sortrow" style="display:none"><select>${["اليوم", "آخر 7 أيام", "الشهر ده"].map((t, i) => `<option value="${i}" ${i === rng ? "selected" : ""}>${t}</option>`).join("")}</select></div>
     <div class="ctable"><div class="shead"><span>رقم</span><span>التاريخ</span><span>البيان (إيه اللي اتباع)</span><span>العميل</span><span>الإجمالي</span><span>شكك</span><span>الربح</span></div>` +
     rows.map((rw) => { const [ts, c, t, pf, id, led, db, items, outd] = rw; const r_ = t < 0; const lab = r_ ? (c ? `↩ مرتجع — ${esc(c)}` : "↩ مرتجع") : (esc(c) || "—");
-      return `<div class="srow${r_ ? " ret" : ""}${S.saleSel === id ? " on" : ""}${canc.has(id) ? " gone" : ""}" data-ss="${id}"${rw.pend ? ' style="opacity:.7"' : ""}><span>${rw.pend ? pendMark(rw.pend) : id}</span><span>${esc((ts || "").slice(5, 16))}</span><span><b>${r_ ? "↩ " : ""}${esc(items || "—")}</b></span><span>${outd ? (lab === "—" ? "🚶 برا الدرج" : "🚶 برا الدرج — " + lab) : lab}</span><span>${fmt(t)}</span><span>${db ? fmt(db) : ""}</span><span>${fmt(pf)}</span></div>`; }).join("") + `</div>
+      return `<div class="srow${r_ ? " ret" : ""}${S.saleSel === id ? " on" : ""}${canc.has(id) ? " gone" : ""}" data-ss="${id}"${rw.pend ? ' style="opacity:.7"' : ""}><span>${rw.pend ? pendMark(rw.pend) : id}</span><span>${esc((ts || "").slice(5, 16))}</span><span><b>${r_ ? "↩ " : ""}${esc(items || "—")}</b>${rw[9] ? `<small style="display:block;color:#B71C1C">(${esc(rw[9])})</small>` : ""}</span><span>${outd ? (lab === "—" ? "🚶 برا الدرج" : "🚶 برا الدرج — " + lab) : lab}</span><span>${fmt(t)}</span><span>${db ? fmt(db) : ""}</span><span>${fmt(pf)}</span></div>`; }).join("") + `</div>
     <div class="sect">عدد الفواتير: ${rows.length}   |   المبيعات: ${fmt(r2(tot))} ج.م   |   الربح: ${fmt(r2(prof))} ج.م   |   شكك: ${fmt(r2(debt))} ج.م</div>
-    <div class="r2"><button class="lb red" id="s-cancel" style="padding:12px">🗑 إلغاء الفاتورة / المرتجع</button></div>`;
+    <div class="r2"><button class="lb red" id="s-ret" style="padding:12px">↩️ مرتجع</button><button class="lb" id="s-cancel" style="padding:12px;background:#ECEFF1;color:#37474F">🗑 امسح الفاتورة (اتعملت غلط)</button></div>`;
 }
 
 // ======================= 📊 التقارير (نفس تبويب التقارير) =======================
@@ -2339,6 +2339,7 @@ function wireStore(sh) {
     $("s-rng").onchange = (e) => { S.salesRange = +e.target.value; renderShop(); };
     document.querySelectorAll("[data-ss]").forEach((el) => el.onclick = () => { if (!+el.dataset.ss) { toast(PEND_EDIT, true); return; } S.saleSel = +el.dataset.ss; renderShop(); });
     $("s-cancel").onclick = () => { if (!S.saleSel) { alert("اختار الفاتورة الأول."); return; } openSaleCancel(S.saleSel); };
+    $("s-ret").onclick = () => { if (!S.saleSel) { alert("اختار الفاتورة الأول."); return; } openSaleReturn(S.saleSel); };
   }
   if (m === "rep") {
     $("r-rng").onchange = (e) => { S.repRange = +e.target.value; renderShop(); };
@@ -2584,14 +2585,65 @@ function openProductEdit(pid) {
   };
   $("x-del").onclick = () => { if (confirm(`تمسح (${p[1]}) من المخزن؟\n(بيفضل في الفواتير القديمة)`)) pushOp("product_delete", { pid, name: p[1] }, "🗑 الصنف هيتمسح"); };
 }
-function openSaleCancel(id) {
+function openSaleCancel(id, sure) {
   const r = (((S.snap && S.snap.shop) || {}).sales7 || []).find((x) => x[4] === id);
   if (!r) return;
   if (pendingOps().some((o) => o.kind === "sale_cancel" && o.payload.sale_id === id)) { toast("⏳ مستني الكمبيوتر", true); return; }
   const ret = r[2] < 0;
+  if (!ret && (String(r[9] || "").startsWith("↩") || pendingOps().some((o) => o.kind === "sale_return" && o.payload.return_of === id))) { alert(`🗑 مسح\n\nالفاتورة ${id} عليها مرتجع — امسح المرتجع الأول.`); return; }
+  if (!ret && !sure) {                   // 18 ديسمبر (عماد): المسح كان بيتعمل بدل المرتجع فالفاتورة بتختفي — زي choice_dialog
+    simpleSheet(`<div class="who">🗑 مسح الفاتورة<small>فاتورة ${id} بقيمة ${fmt(r[2])} ج.م<br>الزبون رجّع الحاجة؟ ← اعملها «↩️ مرتجع» (الفاتورة تفضل ظاهرة، والفلوس تطلع من درج النهارده).<br>المسح للغلطة بس (الفاتورة اتعملت بالغلط) — بيمسحها خالص كأنها ما حصلتش.</small></div>
+      <div class="choices" style="margin-top:10px"><button class="choice" id="c-ret" style="background:#C62828;color:#fff;border-color:#C62828">↩️ الزبون رجّعها — اعمل مرتجع</button><button class="choice" id="c-del">🗑 امسحها خالص (اتعملت غلط)</button><button class="choice" id="f-cancel">رجوع</button></div>`);
+    $("c-ret").onclick = () => openSaleReturn(id);
+    $("c-del").onclick = () => { $("sheet-host").innerHTML = ""; openSaleCancel(id, true); };
+    return;
+  }
   let msg = `تلغي ${ret ? "المرتجع" : "الفاتورة"} ${id} بقيمة ${fmt(Math.abs(r[2]))}؟\n${r[7]}\n${ret ? "الكميات هتتسحب من المخزن تاني." : "الكميات هترجع للمخزن."}`;
   if (r[5]) msg += `\nوحركة الشكك (${fmt(r[6])}) هتتمسح من دفتر العميل.`;
   if (confirm(msg)) pushOp("sale_cancel", { sale_id: id, expect_total: r[2], title: r[7] }, "↩ الفاتورة هتتلغي لما الكمبيوتر يسجّل");
+}
+// ↩️ مرتجع من فاتورة (18 ديسمبر — زي SaleReturnDialog): الفاتورة تفضل ظاهرة، والمرتجع فاتورة حمرا مربوطة بيها
+function openSaleReturn(id) {
+  const sh = (S.snap && S.snap.shop) || {};
+  const r = (sh.sales7 || []).find((x) => x[4] === id);
+  if (!r) return;
+  if (r[2] < 0) { alert("↩️ مرتجع\n\nدي فاتورة مرتجع أصلاً.\nلو اتعملت غلط: «🗑 امسح الفاتورة»."); return; }
+  if (pendingOps().some((o) => o.kind === "sale_cancel" && o.payload.sale_id === id)) { toast("⏳ مستني الكمبيوتر", true); return; }
+  const pend = {};                       // مرتجعات لسه مستنية الكمبيوتر على نفس الفاتورة
+  for (const o of pendingOps()) if (o.kind === "sale_return" && o.payload.return_of === id) for (const [i, q] of o.payload.lines || []) pend[i] = (pend[i] || 0) + +q;
+  const lines = ((sh.sale_lines || {})[String(id)] || []).map((x) => [x[0], x[1], r2(x[2] - (pend[x[0]] || 0)), x[3]]).filter((x) => x[2] > 0.0001);
+  if (!sh.sale_lines) { alert("↩️ مرتجع\n\nحدّث البرنامج على الكمبيوتر الأول (اقفله وافتحه)."); return; }
+  if (!lines.length) { alert(String(r[9] || "").startsWith("↩") || Object.keys(pend).length ? `↩️ مرتجع\n\nفاتورة ${id} اترجعت كلها قبل كده.` : "↩️ مرتجع\n\nالفاتورة دي مفيهاش أصناف ترجع."); return; }
+  const debt0 = +r[6] > 0.004;
+  simpleSheet(`<div class="who" style="color:#B71C1C">↩️ مرتجع من فاتورة ${id}<small>${esc((r[0] || "").slice(0, 16))}${r[1] ? " • العميل: " + esc(r[1]) : ""}<br>إجمالي الفاتورة: ${fmt(r[2])} ج.م${debt0 ? " • شكك: " + fmt(r[6]) : ""}</small></div>
+    <div class="sect">علّم اللي راجع واكتب الكمية (الفاتورة كلها متعلّمة من الأول):</div>` +
+    lines.map((x, i) => `<div class="line"><label class="switch"><input type="checkbox" id="rt-c${i}" checked><span></span></label><span class="lbl" style="flex:1">${esc(x[1])} — ${fmt(x[3])} ج.م</span><input id="rt-q${i}" inputmode="decimal" value="${x[2]}" style="width:64px;text-align:center;padding:8px;border:1px solid #CFD8DC;border-radius:7px"></div>`).join("") + `
+    <div class="line"><span class="lbl">الصنف تالف (ما يرجعش للمخزن)</span><label class="switch"><input type="checkbox" id="rt-dmg"><span></span></label></div>
+    <select id="rt-ref" class="txtin"><option value="cash">💵 رد فلوس للعميل (كاش)</option><option value="debt" ${debt0 ? "selected" : ""}>📒 خصم من دين العميل (الشكك)</option></select>
+    <div class="line" id="rt-drl"><span class="lbl">💵 الفلوس اللي رجعت طلعت من الدرج</span><label class="switch"><input type="checkbox" id="rt-dr" ${r[8] ? "" : "checked"}><span></span></label></div>
+    <div class="result bad" id="rt-res" style="font-size:18px;text-align:center"></div>
+    <div class="actions"><button class="btn cancel" id="f-cancel">رجوع</button><button class="btn green" id="rt-ok" style="background:#C62828">✔ سجّل المرتجع</button></div>`);
+  const picks = () => { const out = []; for (let i = 0; i < lines.length; i++) { if (!$("rt-c" + i).checked) continue; const q = toNum($("rt-q" + i).value); if (!(q > 0) || q > lines[i][2] + 1e-6) return null; out.push([lines[i][0], q, i]); } return out; };
+  const upd = () => {
+    const pk = picks(), el = $("rt-res"), toDebt = $("rt-ref").value === "debt";
+    $("rt-drl").style.display = toDebt ? "none" : "";
+    if (pk === null) { el.textContent = "⚠️ الكمية غلط (لازم أكبر من صفر ومش أكتر من اللي فاضل)."; $("rt-ok").disabled = true; return null; }
+    if (!pk.length) { el.textContent = "⚠️ علّم حاجة واحدة على الأقل."; $("rt-ok").disabled = true; return null; }
+    const t = r2(pk.reduce((a, [, q, i]) => a + q * lines[i][3], 0));
+    el.textContent = `المرتجع: ${fmt(t)} ج.م — ${toDebt ? "هيتخصم من دينه في الشكك" : "ترجّعه للزبون كاش"}`;
+    $("rt-ok").disabled = false; return { pk, t, toDebt };
+  };
+  lines.forEach((_, i) => { $("rt-c" + i).onchange = upd; $("rt-q" + i).oninput = upd; });
+  $("rt-ref").onchange = upd; upd();
+  $("rt-ok").onclick = () => {
+    const v = upd(); if (!v) return;
+    const nm = (r[1] || "").trim();
+    if (v.toDebt && !nm) { alert("↩️ مرتجع\n\nالفاتورة دي من غير اسم عميل — اختار «💵 رد فلوس» أو اعمل المرتجع من الكاشير باسم العميل."); return; }
+    const dmg = $("rt-dmg").checked;
+    pushOp("sale_return", { return_of: id, lines: v.pk.map(([i, q]) => [i, q]), items: v.pk.map(([, q, i]) => [0, lines[i][1], q, lines[i][3]]),
+      to_debt: v.toDebt, damaged: dmg, customer: nm, ledger_id: null, in_drawer: v.toDebt ? true : $("rt-dr").checked, total: v.t },
+      `✅ مرتجع ${fmt(v.t)} ج.م من فاتورة ${id}` + (v.toDebt ? " | اتخصم من الشكك" : " | رجّعت كاش"));
+  };
 }
 
 // ======================= 📱 السكرينات (نفس شاشة السكرينات: نفس البحث بالظبط) =======================
