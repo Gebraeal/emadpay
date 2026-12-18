@@ -324,7 +324,7 @@
   .srk { min-width: 52px; background: #FCE4EC; color: #AD1457; font-size: 24px; font-weight: 900; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
   .kscan::placeholder { font-size: 13px; }
   .kscan { width: 100%; font-size: 16px; font-weight: 800; padding: 13px 10px; border: 2px solid #7B1FA2; border-radius: 8px; margin-bottom: 6px; }
-  .ksugg { background: #fff; border: 2px solid #6A1B9A; border-radius: 8px; margin-bottom: 7px; max-height: 330px; overflow: auto; }
+  .ksugg { background: #fff; border: 2px solid #6A1B9A; border-radius: 8px; margin-bottom: 7px; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .ksugg div { padding: 10px 9px; font-weight: 800; font-size: 14.5px; border-bottom: 1px solid #F3E5F5; cursor: pointer; }
   .kowner { display: flex; gap: 8px; align-items: center; background: #FFF8E1; border: 1px solid #FFB300; border-radius: 8px; padding: 7px 9px; margin-bottom: 7px; font-size: 13.5px; font-weight: 800; color: #4E342E; }
   .kowner span { flex: 1; } .kowner .lb { padding: 7px 9px; font-size: 12.5px; white-space: nowrap; }
@@ -368,19 +368,43 @@
   .whead, .wrow { display: grid; grid-template-columns: 1fr 1.6fr .6fr .8fr 1fr; gap: 3px; padding: 8px 5px; font-size: 12px; align-items: center; text-align: center; }
   .whead { background: #B71C1C; color: #fff; font-weight: 800; } .wrow { border-top: 1px solid #F0F0F0; font-weight: 700; cursor: pointer; } .wrow.on { background: #FFCDD2; }
   .dnav { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; }
-  .dnav button, .dnav2 button { background: #fff; border: 1px solid #CFD8DC; border-radius: 8px; padding: 9px 8px; font-weight: 800; font-size: 13px; }
-  .dnav button:disabled { opacity: .35; } .dnav b { flex: 1; text-align: center; font-size: 17px; }
-  .dnav2 { display: flex; gap: 6px; align-items: center; margin-bottom: 9px; } .dnav2 span { margin-inline-start: auto; font-weight: 900; }
-  .dnav2 .cl { color: #2E7D32; } .dnav2 .op { color: #EF6C00; }
+  /* 💵 الدرج = DrawerWidget (drawer.py) */
+  .dtop, .dtop2 { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; }
+  .dtop button, .dtop2 button, .dopt button, .dend button { background: #fff; border: 1px solid #B0BEC5; border-radius: 6px; padding: 9px 8px; font-weight: 800; font-size: 13.5px; color: #212121; min-height: 40px; }
+  .dtop button:disabled, .dopt button:disabled, .dend button:disabled { opacity: .4; }
+  .dtop b { flex: 1; text-align: center; font-size: 17px; font-weight: 900; }
+  .dtop2 button { flex: 1; }
   .dgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 9px; }
-  .dcard { background: #EEF2F8; border-radius: 9px; padding: 8px 7px; min-width: 0; }
-  .dcard .t { font-size: 11.5px; font-weight: 800; color: #1565C0; line-height: 1.3; min-height: 30px; }
-  .dcard .v { font-size: 17px; font-weight: 900; margin-top: 3px; direction: ltr; text-align: right; }
-  .dcard.big { background: #F3E5F5; border: 2px solid #7B1FA2; } .dcard.big .t { color: #4A148C; }
-  .dinfo { font-size: 12.5px; color: #6D4C41; font-weight: 700; margin-bottom: 8px; }
-  .dhead, .drow { display: grid; grid-template-columns: 54px 1fr 62px 62px; gap: 5px; padding: 8px 7px; font-size: 13px; align-items: center; }
-  .dhead { background: #4A148C; color: #fff; font-weight: 800; }
-  .drow { border-top: 1px solid #F0F0F0; cursor: pointer; } .drow small { display: block; color: var(--muted); font-weight: 700; font-size: 11.5px; }
+  .dcard { background: #F1F5FB; border-radius: 8px; padding: 8px 7px; min-width: 0; }
+  .dcard .t { font-size: 12.5px; font-weight: 800; color: #0D47A1; line-height: 1.3; min-height: 32px; }
+  .dcard .v { font-size: 18px; font-weight: 900; margin-top: 3px; direction: ltr; text-align: right; }
+  .dcard.net .v { font-size: 19px; }
+  .dcard.big { background: #EDE7F6; border: 2px solid #7E57C2; } .dcard.big .t { color: #4A148C; } .dcard.big .v { font-size: 22px; }
+  .dopt { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; font-weight: 800; }
+  .dopt input { width: 110px; text-align: center; padding: 9px; border: 1px solid #CFD8DC; border-radius: 7px; font-size: 15px; font-weight: 800; background: #FAFAFA; }
+  .dchk2 { display: flex; gap: 7px; align-items: center; font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  .dchk2 input[type=checkbox] { width: 22px; height: 22px; margin: 0; padding: 0; flex: none; }
+  .dinfo { font-size: 13px; color: #888; font-weight: 700; margin-bottom: 8px; }
+  .dadd select, .dadd input, .dend input { width: 100%; padding: 10px; border: 1px solid #CFD8DC; border-radius: 7px; font-size: 15px; font-weight: 800; background: #FAFAFA; margin-bottom: 7px; }
+  .dadd input:focus, .dend input:focus, .dopt input:focus { outline: none; border: 2px solid #7B1FA2; background: #fff; }
+  .dadd #dr-amt { text-align: center; }
+  .dadd #dr-add { background: #2E7D32; color: #fff; font-weight: 800; border-radius: 6px; padding: 0 18px; min-height: 42px; font-size: 15px; }
+  .dtw { margin-bottom: 8px; }
+  .dtab { border-collapse: collapse; direction: rtl; min-width: 100%; }
+  .dtab th { background: #4A148C; color: #fff; font-weight: 800; font-size: 14px; padding: 9px 7px; white-space: nowrap; position: sticky; top: 0; }
+  .dtab td { height: 36px; padding: 3px 7px; border-bottom: 1px solid #F0F0F0; text-align: center; font-weight: 800; font-size: 15px; color: #000; white-space: nowrap; background: #fff; }
+  .dtab td.k { text-align: right; } .dtab td.n { text-align: right; min-width: 160px; white-space: normal; }
+  .dtab td.in { color: #008000; } .dtab td.out { color: #FF0000; }
+  .dtab tr.nc td { color: #A0A0A4 !important; }
+  .dtab tr.on td { background: #cde3f7 !important; }
+  .ddel { width: 100%; min-height: 42px; font-size: 15px; font-weight: 800; color: #B71C1C; background: #FFEBEE; border: 2px solid #E57373; border-radius: 8px; margin-bottom: 10px; }
+  .dend { background: #fff; border: 1px solid #E0E0E0; border-radius: 10px; padding: 9px; }
+  .dend .lc { font-size: 16px; white-space: nowrap; } .dend .lk { font-size: 15px; color: #6D4C41; white-space: nowrap; }
+  .dend #dr-count { font-size: 18px; text-align: center; margin: 0; } .dend .keep { font-size: 17px; text-align: center; background: #FFF8E1; margin: 0; }
+  .dend .r2 { margin-bottom: 7px; }
+  .dend .cls { background: #C62828; color: #fff; border: none; font-size: 16px; padding: 0 22px; min-height: 44px; flex: 1; }
+  .dend button { flex: 1; min-height: 44px; }
+  .dres { font-size: 20px; font-weight: 900; text-align: center; }
   .drow .m { color: var(--muted); font-weight: 800; font-size: 11.5px; }
   .today { display: flex; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 800; }
   .today span { background: rgba(255,255,255,.14); border-radius: 10px; padding: 5px 10px; }
@@ -452,6 +476,7 @@
       <h1>⚡ عماد باي</h1><span class="sync" id="sync"></span>
       <button class="iconbtn2" id="b-refresh" title="تحديث">⟳</button>
     </div>
+    <div id="revbar" class="hidden" style="margin:6px 8px;padding:10px;border-radius:10px;background:#FFEBEE;border:2px solid #C62828;color:#B71C1C;font-weight:900;font-size:15px;cursor:pointer"></div>
     <div class="hbtns" id="hbtns"></div>
     <div class="cards" id="cards"></div>
     <div class="acchead"><b>🏦 الحسابات</b><span id="acctotal"></span></div>
@@ -672,8 +697,38 @@ async function refresh(quiet) {
     if (e instanceof AuthErr) { showLogin("الجلسة خلصت — ادخل تاني"); return; }
     if (!quiet) toast("⚠️ " + e.message, true);
   }
-  render();
+  renderKeep();
 }
+// 17 ديسمبر (عماد: «كل ما أجي أسجل المصروف بيخرج من الخانة»): التحديث اللي بيحصل لوحده كل شوية كان بيرسم الشاشة من جديد
+// فالخانة اللي بتكتب فيها تتقفل والكيبورد ينزل واللي كتبته يتمسح. دلوقتي: وإنت بتكتب ← التحديث يستنى،
+// ولو سبت الخانة واللي كتبته لسه ما اتسجلش ← بيرجع زي ما هو بعد التحديث.
+const KEEP_AREAS = ["home", "screen"];
+function typingNow() {
+  const a = document.activeElement;
+  if (!a || !KEEP_AREAS.some((id) => $(id) && $(id).contains(a))) return false;
+  if (a.tagName === "TEXTAREA" || a.tagName === "SELECT") return true;
+  return a.tagName === "INPUT" && !["checkbox", "radio", "button", "submit"].includes(a.type);
+}
+function renderKeep() {
+  if (typingNow()) { S.renderLater = true; return; }
+  S.renderLater = false;
+  const kept = [];
+  for (const area of KEEP_AREAS) {
+    const host = $(area); if (!host) continue;
+    host.querySelectorAll("input[id], textarea[id], select[id]").forEach((el) => {
+      if (el.type === "checkbox" || el.type === "radio") { if (el.checked !== el.defaultChecked) kept.push([el.id, "c", el.checked]); }
+      else if (el.tagName === "SELECT") { const o = el.options[el.selectedIndex]; if (o && !o.defaultSelected && el.selectedIndex !== 0) kept.push([el.id, "s", el.value]); }
+      else if (el.value !== el.defaultValue) kept.push([el.id, "v", el.value]);
+    });
+  }
+  render();
+  for (const [id, how, v] of kept) {
+    const el = $(id); if (!el) continue;
+    if (how === "c") { if (el.checked !== v) { el.checked = v; el.dispatchEvent(new Event("change", { bubbles: true })); } }
+    else if (el.value !== v) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); if (how === "s") el.dispatchEvent(new Event("change", { bubbles: true })); }
+  }
+}
+document.addEventListener("focusout", () => setTimeout(() => { if (S.renderLater && !typingNow()) renderKeep(); }, 800));
 
 // الرصيد = آخر رصيد من المحل − اللي اتدفع من الموبايل ولسه البرنامج ما سجّلهوش
 function pendingOps() {
@@ -831,7 +886,11 @@ function todayStats() {
   return { profit: r2(profit), count, total: r2(total), tithe: +td.tithe || 0, svcN, svcA: r2(svcA) };
 }
 function renderHome() {
-  const nPend = pendingOps().length + S.ops.filter((o) => o.status === "review").length;
+  const nRev = S.ops.filter((o) => o.status === "review").length;
+  const nPend = pendingOps().length + nRev;
+  // 18 ديسمبر: عملية واقفة (محتاجة قرار على الكمبيوتر) ما كانتش بتبان غير كرقم صغير — دلوقتي شريط أحمر فوق
+  $("revbar").classList.toggle("hidden", !nRev);
+  if (nRev) { $("revbar").innerHTML = `⚠️ فيه ${nRev} عملية من الموبايل واقفة ومش متسجلة — دوس هنا تشوفها<br><small style="font-weight:700">على الكمبيوتر: ⚙ ← 📱 تطبيق الموبايل ← اختارها ← نفّذ</small>`; $("revbar").onclick = () => go("ops"); }
   $("hbtns").innerHTML = HB.map(([t, cls], i) => `<button class="hb ${cls}" data-h="${i}">${t}${t.includes("عمليات الموبايل") && nPend ? `<span class="badge">${nPend}</span>` : ""}</button>`).join("");
   $("hbtns").querySelectorAll(".hb").forEach((b) => b.onclick = HB[+b.dataset.h][3]);
   const accs = accounts();
@@ -925,7 +984,7 @@ function renderOps() {
       account_reconcile: () => `✏️ ضبط رصيد ${esc(p.acc_name || "")} ← ${fmt(p.real)}`, account_rename: () => `🏷 اسم الحساب ← ${esc(p.name)}`,
       ledger_tx_edit: () => `✏️ معاملة شكك ← ${fmt(p.amount)}`, ledger_tx_delete: () => `🗑 مسح معاملة شكك ${fmt(p.amount)}${p.mode === "back" ? " (ورجّعها)" : ""}`,
       ledger_merge: () => `🔗 دمج (${esc(p.name)}) في (${esc(p.dst_name)})`,
-      ledger_customer_add: () => `➕ عميل جديد في الدفتر: ${esc(p.name)}`, ledger_fav: () => `${p.fav ? "⭐" : "☆"} ${esc(p.name)}`,
+      ledger_customer_add: () => `➕ عميل جديد في الدفتر: ${esc(p.name)}`, drawer_use_acc: () => `💳 تحصيل الحسابات في الدرج: ${p.on ? "أيوه" : "لأ"}`, ledger_fav: () => `${p.fav ? "⭐" : "☆"} ${esc(p.name)}`,
       ledger_archive: () => `${p.archived ? "📥 أرشفة" : "📤 إرجاع"}: ${esc(p.name)}`, ledger_customer_delete: () => `🗑️ حذف نهائي: ${esc(p.name)}`,
       ledger_customer_edit: () => `✏️ عميل الدفتر: ${esc(p.name)}`, expense_delete: () => `🗑 مسح مصروف: ${esc(p.title || "")} ${fmt(p.amount)}`,
       sale_return: () => `↩ مرتجع ${fmt(p.total)}${p.damaged ? " (تالف)" : ""}`, write_off_undo: () => `↩ رجوع تالف: ${esc(p.name)} ×${fmt(p.qty)}`,
@@ -1026,7 +1085,7 @@ function openPay(cid) {
   const ledger = S.snap.ledger || [];
   const exact = ledger.filter((l) => normAr(l[1]) === normAr(name) || (l[2] && normAr(l[2]) === normAr(name))).sort((a, b) => a[3] - b[3]);
   const linked = ledId && ledgerById(ledId);
-  ledPick = linked ? linked[0] : exact.length ? exact[0][0] : null;
+  ledPick = linked ? linked[0] : exact.length ? exact[0][0] : ledAuto(name, null);
   const cands = ledger.map((l) => [Math.max(nameScore(name, l[1]), nameScore(name, l[2] || "")), l]).filter((x) => x[0] > 0)
     .sort((a, b) => b[0] - a[0] || a[1][3] - b[1][3]).slice(0, 6).map((x) => x[1]);
 
@@ -1072,8 +1131,8 @@ function openPay(cid) {
         $("f-led").innerHTML = `<div class="sect">الشكك على مين؟</div><div class="choices">` +
           opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}${l[2] ? " «" + esc(l[2]) + "»" : ""}` +
             `<small>${l[4] > 0.005 ? "عليه " + fmt(l[4]) : l[4] < -0.005 ? "ليه " + fmt(-l[4]) : "حسابه خالص"}${l[3] ? " • مؤرشف" : ""}</small></button>`).join("") +
-          `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 أختار على الكمبيوتر<small>${opts.length ? "مش واحد من دول" : "مش لاقيه في الدفتر"} — هتظهرلك في البرنامج تختار أو تضيفه</small></button></div>`;
-        $("f-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = b.dataset.l ? +b.dataset.l : null; update(); });
+          ledNewBtn(name, ledPick, opts.length) + `</div>`;
+        $("f-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = ledVal(b.dataset.l); update(); });
       }
     }
     res.className = "result " + cls; res.innerHTML = msg;
@@ -1094,11 +1153,12 @@ function openPay(cid) {
     if (acc && bill > acc.bal + 0.004 &&
         !confirm(`رصيد غير كافٍ\n\nرصيد (${acc.name}) المسجل في البرنامج (${fmt(acc.bal)}) لا يكفي!\nلو رصيدك الحقيقي أكبر، استخدم «✏️ ضبط الرصيد» من الحساب، أو اختار حساب تاني.\n\nتكمل برضو؟`)) return;
     const m = payMath(bill, req, disc, paid);
+    if (m.debt > 0 && ledPick === null) { toast(LED_ASK, true); return; }
     const op = {
       id: uuid(), kind: "pay_bill", created_at: new Date().toISOString(),
       payload: { c_id: id, name, s_type: st, s_num: num, bill: r2(bill), required: r2(req), discount: r2(disc),
         paid: paid === null ? null : r2(paid), acc_id: accId, in_drawer: $("f-drawer").checked,
-        ledger_id: m.debt > 0 ? ledPick : null, ledger_ask: m.debt > 0 && ledPick === null, profit: m.profit, debt: m.debt },
+        ...ledFields(m.debt > 0 ? ledPick : null, name), profit: m.profit, debt: m.debt },
     };
     LS.set("last_acc", accId);
     S.outbox.push(op); LS.set("outbox", S.outbox);
@@ -1118,7 +1178,7 @@ function ledPendRow(o) {
   const p = o.payload || {};
   const r = (type, kind2, amount, notes) => (+amount > 0.004 ? { at: o.created_at, date: o.kind === "ledger_tx" ? p.date || null : null, status: o.status, type, kind2, amount: r2(amount), notes } : null);
   if (o.kind === "ledger_tx") return r(p.type, p.kind2, p.amount, p.notes || "");
-  if (!p.ledger_id) return null;
+  if (!p.ledger_id && !p.ledger_new) return null;
   if (o.kind === "pay_bill") return r("له", "debt", p.debt, `باقي فاتورة ${p.s_type || ""} ${p.s_num || ""}`.trim());   // تسديد خط بالشكك
   if (o.kind === "sale") return r("له", "debt", p.debt, "باقي فاتورة مخزن");
   if (o.kind === "service") return r("له", "debt", p.paid === null || p.paid === undefined ? 0 : (+p.price || 0) - p.paid, `🔧 ${p.name || "صيانة"}`);
@@ -1185,7 +1245,11 @@ function renderLedger() {
     rows.sort((a, b) => (b[0][7] || 0) - (a[0][7] || 0));      // المفضّلين فوق دايماً (زي الكمبيوتر)
   }
   const total = all.filter((l) => !l[3]).reduce((a, l) => a + Math.max(0, ledgerBal(l[0])), 0);
-  const newOnes = pendingOps().filter((o) => (o.kind === "ledger_tx" && !o.payload.ledger_id) || o.kind === "ledger_customer_add");
+  // عملاء جداد لسه بيتضافوا: «➕ عميل جديد» من الدفتر، أو عملية فيها شكك على «➕ عميل جديد باسم…» (تسديد/خصم/إضافة رصيد/بيع/صيانة)
+  const newOnes = pendingOps().filter((o) => (o.kind === "ledger_tx" && !o.payload.ledger_id) || o.kind === "ledger_customer_add" ||
+    (o.payload && o.payload.ledger_new && !o.payload.ledger_id && ledPendRow(o)));
+  const newName = (o) => o.payload.new_name || o.payload.ledger_new || o.payload.name;
+  const newAmt = (o) => { const r = ledPendRow(o); return r ? (r.type === "له" ? fmt(r.amount) : "-" + fmt(r.amount)) : ""; };
   let nf = "";
   if (qraw && !rows.length && !arch) {
     const inArch = all.filter((l) => l[3] && ledMatch(qraw, l)).map((l) => l[1]);
@@ -1196,13 +1260,12 @@ function renderLedger() {
       `<div class="r2" style="margin-bottom:7px"><button class="lb blue" id="b-newled">إضافة عميل جديد</button><button class="lb purple" id="b-arch">📁 أرشيف العملاء</button></div>
       <div class="sortrow"><b>طريقة الترتيب:</b><select id="led-sort">${LED_SORTS.map((t, i) => `<option value="${i}" ${i === srt ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       `) + nf +
-    (arch ? "" : newOnes.map((o) => `<div class="lrow" style="opacity:.6"><div class="lmain"><b>${esc(o.payload.new_name || o.payload.name)}</b><small>⏳ هيتضاف لما الكمبيوتر يسجّل</small></div></div>`).join("")) +
     // 📋 نفس جدول برنامج الشكك: اسم العميل يمين، وبعده المديونية والشهرة والأرقام، والزراير في الآخر (تسحب الجدول يمين/شمال تشوف الباقي)
     `<div class="ltw" id="ltw"><table class="ltab${arch ? " arch" : ""}"><thead><tr>` +
     (arch ? ["اسم العميل", "إجمالي المديونية", "اسم الشهرة", "رقم الموبايل", "رقم الواتساب", "حذف"]
           : ["اسم العميل", "إجمالي المديونية", "اسم الشهرة", "رقم الموبايل", "رقم الواتساب", "ارشفة", "واتساب", "طباعة", "تعديل", "مفضلة"]).map((h) => `<th>${h}</th>`).join("") +
     `</tr></thead><tbody>` +
-    (arch ? "" : newOnes.map((o) => `<tr style="opacity:.6"><td class="ln">${esc(o.payload.new_name || o.payload.name)}</td><td class="ld">⏳</td><td class="lk" colspan="8" style="text-align:right;color:#7f8c8d">هيتضاف لما الكمبيوتر يسجّل</td></tr>`).join("")) +
+    (arch ? "" : newOnes.map((o) => `<tr style="opacity:.6"><td class="ln">⏳ ${esc(newName(o))}</td><td class="ld">${newAmt(o)}</td><td class="lk" colspan="8" style="text-align:right;color:#7f8c8d">هيتضاف لما الكمبيوتر يسجّل</td></tr>`).join("")) +
     rows.slice(0, S.ledLimit || 120).map(([l, b]) => {
       const pm = ledPend(l[0]);      // ⏳ فيه حركة من الموبايل لسه بتتسجل على الكمبيوتر
       const wa = (l[6] || "").trim();
@@ -1485,6 +1548,30 @@ function ledgerChoices(name, picked) {   // اختيار عميل الشكك (ن
   if (picked && !c.some((l) => l[0] === picked)) { const pl = ledgerById(picked); if (pl) c.unshift(pl); }
   return c;
 }
+// 18 ديسمبر (عماد: «سجلت مجهول ومش واصل حاجة والمفروض تترحّل للشكك وما لقيتهاش»): كان فيه اختيار «💻 أختار على الكمبيوتر»
+// والعملية كلها بتقف مستنية مراجعة على الكمبيوتر. دلوقتي زي resolve_ledger_customer في الكمبيوتر بالظبط:
+// نفس الاسم بالظبط ← على طول • فيه أسماء شبهه ← تختار منهم أو «➕ عميل جديد» • مفيش حد شبهه ← «➕ عميل جديد» متعلّم لوحده.
+const LED_NEW = "new";
+const ledVal = (v) => v === LED_NEW ? LED_NEW : v ? +v : null;
+function ledgerExact(name) {
+  const n = normAr(name || ""); if (!n) return null;
+  const ex = ((S.snap && S.snap.ledger) || []).filter((l) => normAr(l[1]) === n || (l[2] && normAr(l[2]) === n)).sort((a, b) => a[3] - b[3]);
+  return ex[0] || null;
+}
+function ledAuto(name, cur) {
+  if (typeof cur === "number") return cur;
+  const ex = ledgerExact(name); if (ex) return ex[0];
+  if (!(name || "").trim()) return null;
+  if (cur === LED_NEW) return LED_NEW;
+  return ledgerChoices(name, null).length ? null : LED_NEW;
+}
+function ledNewBtn(name, ledPick, hasOpts) {
+  name = (name || "").trim();
+  if (!name || ledgerExact(name)) return "";
+  return `<button class="choice ${ledPick === LED_NEW ? "on" : ""}" data-l="new">➕ عميل جديد باسم: ${esc(name)}<small>${hasOpts ? "مش واحد من دول — " : "مش موجود في دفتر الشكك — "}هيتضاف في الدفتر ويترحّل عليه</small></button>`;
+}
+function ledFields(pick, name) { return pick === LED_NEW ? { ledger_id: null, ledger_new: (name || "").trim() } : { ledger_id: typeof pick === "number" ? pick : null }; }
+const LED_ASK = "⚠️ اختار العميل من الدفتر أو «➕ عميل جديد» عشان الشكك يترحّل";
 function openAccount(aid) {
   // ===== نفس AccountOpDialog في الكمبيوتر: ➖ خصم رصيد / ➕ إضافة رصيد / 🔁 تحويل لحساب آخر =====
   const acc = accounts().find((a) => a.id === aid);
@@ -1645,12 +1732,13 @@ function openAccount(aid) {
     const needLed = (mode === "deduct" && (c.carry > 0 || (c.shortV && shortChoice === "ledger"))) || (mode === "add" && c.rawCarry > 0.004);
     $("x-led").classList.toggle("hidden", !needLed);
     if (needLed) {
-      const opts = ledgerChoices(c.name || "", ledPick);
+      ledPick = ledAuto(c.name || "", ledPick);
+      const opts = ledgerChoices(c.name || "", typeof ledPick === "number" ? ledPick : null);
       $("x-led").innerHTML = `<div class="sect">${mode === "add" ? "الفلوس دي ليه — مين؟" : "الشكك على مين؟"}</div><div class="choices">` +
         (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}${l[2] ? " «" + esc(l[2]) + "»" : ""}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("")
-          : `<div class="result">اكتب اسم الزبون فوق عشان أدوّر عليه في الدفتر</div>`) +
-        `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 أختار على الكمبيوتر</button></div>`;
-      $("x-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = b.dataset.l ? +b.dataset.l : null; upd(); });
+          : (c.name || "" ? "" : `<div class="result">اكتب اسم الزبون فوق عشان أدوّر عليه في الدفتر</div>`)) +
+        ledNewBtn(c.name || "", ledPick, opts.length) + `</div>`;
+      $("x-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = ledVal(b.dataset.l); upd(); });
     }
     if (credit) {
       const lim = v("c-lim") || 0, rem = acc.bal + (c.delta || 0);
@@ -1694,12 +1782,14 @@ function openAccount(aid) {
     } else if (mode === "deduct") {
       if (c.D > acc.bal + 0.004 && !confirm(`رصيد غير كافٍ\n\nرصيد (${acc.name}) هو ${fmt(acc.bal)} ج.م فقط. تكمل برضو؟`)) return;
       if (c.carry > 0 && !c.name && !ledPick) { toast("⚠️ اكتب اسم الزبون أو اختاره من الدفتر عشان يترحّل الناقص", true); return; }
+      if (c.carry > 0 && ledPick === null) { toast(LED_ASK, true); return; }
       payload = { mode, acc_id: aid, deduct: r2(c.D), required: r2(c.P), discount: r2(c.X), paid: r2(c.paid), carry: c.carry, profit: c.profit,
-        name: c.name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : ""), ledger_id: c.carry ? ledPick : null, in_drawer: $("d-dr").checked };
+        name: c.name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : ""), ...ledFields(c.carry ? ledPick : null, c.name), in_drawer: $("d-dr").checked };
     } else if (mode === "add") {
+      if (c.carry > 0 && ledPick === null) { toast(LED_ASK, true); return; }
       if (c.rawCarry > 0.004 && !c.name && !ledPick && !confirm(`من غير اسم\n\nالمتبقي له ${fmt(c.rawCarry)} ج.م لكن مفيش اسم، فمش هينفع يترحّل للشكك.\nتسجّل الإضافة كده؟`)) return;
       payload = { mode, acc_id: aid, amount: r2(c.A), commission: r2(c.Craw), delivered: r2(c.W), comm_cash: !!c.cc, carry: c.carry,
-        name: c.name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : ""), ledger_id: c.carry ? ledPick : null, in_drawer: $("a-dr").checked };
+        name: c.name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : ""), ...ledFields(c.carry ? ledPick : null, c.name), in_drawer: $("a-dr").checked };
     } else {
       if (c.D > acc.bal + 0.004 && !confirm(`رصيد غير كافٍ\n\nرصيد (${acc.name}) هو ${fmt(acc.bal)} ج.م فقط. تكمل برضو؟`)) return;
       payload = { mode, acc_id: aid, to_id: toId, sent: r2(c.S), deducted: r2(c.D) };
@@ -1874,10 +1964,11 @@ function openCart() {
     $("c-res").innerHTML = `الإجمالي ${fmt(total)} • ربح ${fmt(r2(total - cost))}` + (debt > 0 ? `<br>📒 شكك ${fmt(debt)}` : "");
     $("c-led").classList.toggle("hidden", !(debt > 0));
     if (debt > 0) {
-      const opts = ledgerChoices($("c-name").value.trim(), ledPick);
-      $("c-led").innerHTML = `<div class="sect">الشكك على مين؟</div><div class="choices">` + (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("") : `<div class="result">اكتب اسم الزبون فوق</div>`) +
-        `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 أختار على الكمبيوتر</button></div>`;
-      $("c-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = b.dataset.l ? +b.dataset.l : null; upd(); });
+      if (true) ledPick = ledAuto($("c-name").value.trim(), ledPick);
+      const opts = ledgerChoices($("c-name").value.trim(), typeof ledPick === "number" ? ledPick : null);
+      $("c-led").innerHTML = `<div class="sect">الشكك على مين؟</div><div class="choices">` + (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("") : ($("c-name").value.trim() ? "" : `<div class="result">اكتب اسم الزبون فوق</div>`)) +
+        ledNewBtn($("c-name").value.trim(), ledPick, opts.length) + `</div>`;
+      $("c-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = ledVal(b.dataset.l); upd(); });
     }
     $("c-ok").disabled = !S.cart.length || total < 0;
     return { total, paid: pv === null ? null : r2(pv), disc: r2(disc), debt, profit: r2(total - cost) };
@@ -1888,10 +1979,11 @@ function openCart() {
   $("c-ok").onclick = () => {
     const c = upd(); if (!S.cart.length) return;
     const nm = $("c-name").value.trim() || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : "");
+    if (c.debt > 0 && ledPick === null) { toast(nm ? LED_ASK : `الباقي ${fmt(c.debt)} ج.م هيترحّل للشكك — اكتب اسم الزبون`, true); return; }
     LS.set("sale_drawer", $("c-drawer").checked);
     const items = S.cart.map((it) => [it[0], it[1], it[2], it[3]]);
     S.cart = []; saveCart();
-    pushOp("sale", { items, customer: nm, discount: c.disc, paid: c.paid, ledger_id: c.debt > 0 ? ledPick : null,
+    pushOp("sale", { items, customer: nm, discount: c.disc, paid: c.paid, ...ledFields(c.debt > 0 ? ledPick : null, nm),
       in_drawer: $("c-drawer").checked, total: c.total, profit: c.profit, debt: c.debt }, `✅ بيع ${fmt(c.total)} • ربح ${fmt(c.profit)}`);
   };
 }
@@ -2056,10 +2148,11 @@ function wireCashier() {
     const debt = ret ? ($("k-refund").value === "debt" && S.cart.length ? t.sub : 0) : (t.paid !== null && t.paid < t.total - 0.004 ? r2(t.total - t.paid) : 0);
     $("k-led").classList.toggle("hidden", !(debt > 0));
     if (debt > 0) {
-      const opts = ledgerChoices($("k-name").value.trim(), ledPick);
-      $("k-led").innerHTML = `<div class="sect">${ret ? "يتخصم من دين مين؟" : "الشكك على مين؟"}</div><div class="choices">` + (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("") : `<div class="result">اكتب اسم العميل فوق</div>`) +
-        `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 بالاسم (الكمبيوتر يدوّر)</button></div>`;
-      $("k-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = b.dataset.l ? +b.dataset.l : null; upd(); });
+      if (!ret) ledPick = ledAuto($("k-name").value.trim(), ledPick);
+      const opts = ledgerChoices($("k-name").value.trim(), typeof ledPick === "number" ? ledPick : null);
+      $("k-led").innerHTML = `<div class="sect">${ret ? "يتخصم من دين مين؟" : "الشكك على مين؟"}</div><div class="choices">` + (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("") : ($("k-name").value.trim() ? "" : `<div class="result">اكتب اسم العميل فوق</div>`)) +
+        (ret ? `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 بالاسم (الكمبيوتر يدوّر)</button>` : ledNewBtn($("k-name").value.trim(), ledPick, opts.length)) + `</div>`;
+      $("k-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = ledVal(b.dataset.l); upd(); });
     }
     const dr = $("k-dr"); $("k-dr-t").textContent = dr.checked ? "💵 الفلوس دخلت الدرج" : "🚶 الفلوس اتقبضت برا المحل (مش هتدخل الدرج)"; dr.parentNode.classList.toggle("off", !dr.checked);
     return { t, debt };
@@ -2070,7 +2163,7 @@ function wireCashier() {
     const dg = txt.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
     if (txt.length < 2 || /^\d+$/.test(dg.replace(/\s/g, ""))) { box.classList.add("hidden"); return; }
     const tk = normAr(txt).split(" ").filter(Boolean);
-    const hits = prods().filter((p) => tk.every((t) => normAr(p[1] + " " + (p[2] || "")).includes(t))).slice(0, 12);
+    const hits = prods().filter((p) => tk.every((t) => normAr(p[1] + " " + (p[2] || "")).includes(t)));   // كل الأصناف المطابقة (مش أول 12 بس)
     box.innerHTML = hits.map((p) => { const q = r2(p[4] - pendingQty(p[0])); return `<div data-ks="${p[0]}">${esc(p[1])}   —   ${fmt(p[3])} ج.م   (متاح ${fmt(q)})${q <= 0 ? " ⚠️ خلصان" : ""}</div>`; }).join("") || `<div style="color:#999">مفيش صنف بالاسم ده</div>`;
     box.classList.remove("hidden");
     box.querySelectorAll("[data-ks]").forEach((el) => el.onclick = () => { cartAdd(prodById(+el.dataset.ks)); scan.value = ""; box.classList.add("hidden"); rows(); upd(); });
@@ -2126,9 +2219,10 @@ function wireCashier() {
       .map((it) => { const p = prodById(it[0]); return `${it[1]}: المتاح ${fmt(r2(p[4] - pendingQty(p[0])))} والمطلوب ${fmt(it[2])}`; });
     if (short.length && !confirm("المخزن مش كفاية\n\nالكمية أكبر من المتاح:\n" + short.join("\n") + "\n\nنكمّل البيع؟")) return;
     if (debt > 0 && !nm && !ledPick) { toast(`الباقي ${fmt(debt)} ج.م هيترحّل للشكك — اكتب اسم العميل`, true); $("k-name").focus(); return; }
+    if (debt > 0 && ledPick === null) { toast(LED_ASK, true); return; }
     const profit = r2(t.total - t.cost);
     S.cart = []; saveCart();
-    pushOp("sale", { items, customer: nm, discount: r2(t.d), paid: t.paid === null || t.total < 0 ? null : r2(t.paid), ledger_id: debt > 0 ? ledPick : null,
+    pushOp("sale", { items, customer: nm, discount: r2(t.d), paid: t.paid === null || t.total < 0 ? null : r2(t.paid), ...ledFields(debt > 0 ? ledPick : null, nm),
       in_drawer: $("k-dr").checked, total: t.total, profit, debt }, `✅ فاتورة: ${fmt(t.total)} ج.م | ربح ${fmt(profit)}` + (debt > 0 ? ` | شكك ${fmt(debt)}` : ""));
   };
   rows(); upd();
@@ -2848,102 +2942,184 @@ function drPendCash(sh, d) {
   }
   return z;
 }
-function drawerHtml(sh) {
-  const d = curDrawer(sh);
-  if (!d.day || d.error) return `<div class="empty">الدرج مش متاح دلوقتي — حدّث البرنامج على الكمبيوتر</div>`;
-  const days = drawerDays(sh), ix = days.indexOf(d.day);
+// 18 ديسمبر (عماد: «الدرج هنا في الموبايل مش مظبوط زي الكمبيوتر… خليهولي زي الكمبيوتر بالظبط»):
+// نسخة من DrawerWidget في drawer.py سطر بسطر: نفس الزراير والكلام والألوان والأرقام بعلامتين عشريتين،
+// والافتتاحي وعلامة الحسابات، وصف إضافة الحركة، والجدول بـ 6 عواميد، و«🗑 مسح الحركة المحددة»، وجرد آخر اليوم.
+const fmt2 = (n) => (Math.round((+n || 0) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const drNeg = (o) => o.kind === "expense" || /مصروف|سحب|شراء|سداد|خارج/.test(o.payload.label || "");
+function drUseAcc(d) {      // علامة «احسب تحصيل عمليات الحسابات…» (ولو اتغيّرت من الموبايل ولسه مستنية)
+  const p = pendingOps().filter((o) => o.kind === "drawer_use_acc").pop();
+  return p ? !!p.payload.on : !!d.use_acc;
+}
+function drRows(sh, d) {
   const closed = !!d.closed;
-  const KD = Object.fromEntries((sh.kinds || []).map((k) => [k, k]));
-  // العمليات اللي لسه مستنية الكمبيوتر بتتحسب على طول
-  let pin = 0, pout = 0;
   const pend = closed ? [] : drPending(d.day);
-  for (const o of pend) { const neg = o.kind === "expense" || /مصروف|سحب|شراء|سداد|خارج/.test(o.payload.label || ""); if (o.payload.cash === false) continue; if (neg) pout += +o.payload.amount; else pin += +o.payload.amount; }
+  const rows = [];
+  for (const [id, ts, k, di, a, n, c, tx] of (d.entries || [])) rows.push({ id, ts, k, di, a, n, c, tx });
+  if (d.use_acc) for (const [ts, acc, pa, v, lid] of (d.given || [])) rows.push({ lid, ts: (ts || "").slice(0, 10) === d.day ? (ts || "").slice(11) : `${(ts || "").slice(5, 10)} ${(ts || "").slice(11)}`, k: "💸 إضافة رصيد (تلقائي)", di: -1, a: v, n: `${pa || "بدون اسم"} — ${acc}  (بيتعدّل من سجل العمليات)`, c: 1 });
+  for (const o of pend) rows.push({ pend: true, ts: "⏳", k: o.kind === "expense" ? "مصروف" : (KINDS_MAP[o.payload.label] || [(o.payload.label || "").replace(/^\S+\s/, "")])[0], di: drNeg(o) ? -1 : 1, a: +o.payload.amount, n: o.payload.note || o.payload.category || "", c: o.payload.cash !== false });
+  rows.push(...drPendCash(sh, d).rows);
+  return rows;
+}
+// نفس KINDS في drawer.py: الاسم اللي في القايمة ← النوع اللي بيتكتب في الجدول
+const KINDS_MAP = { "💸 مصروف (شاي/أكل/...)": ["مصروف", -1], "🏧 سحب من الدرج": ["سحب", -1], "➕ إيداع في الدرج": ["إيداع", 1],
+  "📲 شراء رصيد/تحويل (دفعت كاش)": ["شراء رصيد", -1], "🤝 سداد لمورد/شخص (كاش)": ["سداد", -1], "📒 تحصيل دين من الشكك (كاش)": ["تحصيل شكك", 1],
+  "🔁 أخرى داخل": ["أخرى", 1], "🔁 أخرى خارج": ["أخرى", -1] };
+function drCalc(sh, d) {
+  const closed = !!d.closed;
+  let pin = 0, pout = 0;
+  for (const o of (closed ? [] : drPending(d.day))) { if (o.payload.cash === false) continue; if (drNeg(o)) pout += +o.payload.amount; else pin += +o.payload.amount; }
   const pOpen = pendingOps().find((o) => o.kind === "drawer_opening" && o.payload.day === d.day);
   const opening = pOpen ? +pOpen.payload.opening : d.opening;
   const z = drPendCash(sh, d);
   pin = r2(pin + z.man_in); pout = r2(pout + z.man_out);
   const zd = z.sale_in - z.ref_out + z.acc_in - z.acc_out;
-  const expected = r2(d.expected + (opening - d.opening) + pin - pout + zd);
-  const net = r2((d.net || 0) + pin - pout + zd);
-  const card = (ic, t, v, col, big) => `<div class="dcard${big ? " big" : ""}"><div class="t">${ic} ${t}</div><div class="v" style="color:${col || "#263238"}">${fmt(v)}</div></div>`;
-  const rows = [];
-  for (const [id, ts, k, di, a, n, c, tx] of (d.entries || [])) rows.push({ id, ts, k, di, a, n, c, tx });
-  if (d.use_acc) for (const [ts, acc, pa, v, lid] of (d.given || [])) rows.push({ lid, ts: (ts || "").slice(0, 10) === d.day ? (ts || "").slice(11) : (ts || "").slice(5), k: "💸 إضافة رصيد (تلقائي)", di: -1, a: v, n: `${pa || "بدون اسم"} — ${acc}`, c: 1 });
-  for (const o of pend) rows.push({ pend: true, ts: "⏳", k: o.kind === "expense" ? "مصروف" : (o.payload.label || "").replace(/^\S+\s/, ""), di: (o.kind === "expense" || /مصروف|سحب|شراء|سداد|خارج/.test(o.payload.label || "")) ? -1 : 1, a: +o.payload.amount, n: o.payload.note || o.payload.category || "", c: o.payload.cash !== false });
-  rows.push(...z.rows);      // بعد حركات الكمبيوتر عشان ترتيب الدوس (wireDrawer) ما يتلخبطش
+  return { opening, z, pin, pout, expected: r2(d.expected + (opening - d.opening) + pin - pout + zd), net: r2((d.net || 0) + pin - pout + zd) };
+}
+function drawerHtml(sh) {
+  const d = curDrawer(sh);
+  if (!d.day || d.error) return `<div class="empty">الدرج مش متاح دلوقتي — حدّث البرنامج على الكمبيوتر</div>`;
+  const days = drawerDays(sh), ix = days.indexOf(d.day);
+  const closed = !!d.closed;
+  const { opening, z, pin, pout, expected, net } = drCalc(sh, d);
+  const wd = (sh.drawer || {}).day;
+  const dayLbl = "📅 " + d.day + (d.day === wd ? (wd === localDay() ? "  (النهاردة)" : "  (شغل امبارح — لسه ما اتقفلش)") : "");
+  // الكروت: العناوين أزرق غامق، والأرقام أسود — ما عدا الكاش لعملاء أحمر، والصافي أخضر/أحمر بـ +، والمفروض بنفسجي كبير
+  const tile = (k, t, v, col) => `<div class="dcard${k === "expected" ? " big" : ""}${k === "net" ? " net" : ""}"><div class="t">${t}</div><div class="v" style="color:${col}">${v}</div></div>`;
+  const ua = !!d.use_acc;
   const info = [];
-  if (d.home) info.push(`🏠 سحبت: ${fmt(d.home)} (مش محسوبة في صافي النهاردة)`);
-  if (d.noncash) info.push(`ℹ حركات مش كاش (مش داخلة في الحساب): ${fmt(d.noncash)}`);
-  if (d.late) info.push(`🌙 فيه ${d.late} عملية بعد قفل اليوم ده اتحسبت على اللي بعده`);
+  if (d.home) info.push(`🏠 سحبت النهاردة: ${fmt2(d.home)} (ما اتحسبتش في «صافي النهاردة» لأنها مش مصروف)`);
+  if (d.noncash) info.push(`ℹ حركات مسجلة مش كاش (مش داخلة في الحساب): ${fmt2(d.noncash)}`);
+  if (closed && d.late) info.push(`🌙 فيه ${d.late} عملية اتعملت بعد قفل اليوم ده — اتحسبت على اليوم اللي بعده (لو عايزها هنا: «فتح اليوم تاني» وبعدين اقفله تاني)`);
   if (d.carried) info.push(`🌙 فيه ${d.carried} عملية من بعد قفل اليوم اللي قبله اتحسبت على اليوم ده`);
-  const diff = closed && d.counted != null ? r2(+d.counted - expected) : null;
-  return `<div class="dnav"><button id="dr-prev" ${ix > 0 ? "" : "disabled"}>◀ اللي قبله</button><b>📅 ${esc(d.day)}${ix === days.length - 1 ? "" : ""}</b><button id="dr-next" ${ix < days.length - 1 ? "" : "disabled"}>اللي بعده ▶</button></div>
-    <div class="dnav2"><button id="dr-hist">📅 سجل الأيام</button><button id="dr-exp">💸 المصاريف</button><span class="${closed ? "cl" : "op"}">${closed ? "✅ مقفول" : "🟢 مفتوح"}</span></div>
+  const rows = drRows(sh, d);
+  const diff = r2((closed ? +d.counted : expected) - expected);
+  const diffHtml = (df) => Math.abs(df) < 0.005 ? `<span style="color:#2E7D32">✅ مظبوط</span>` : df > 0 ? `<span style="color:#2E7D32">🟢 زيادة ${fmt2(df)} ج</span>` : `<span style="color:#C62828">🔴 عجز ${fmt2(-df)} ج</span>`;
+  const keep0 = sh.keep && +sh.keep ? (Number.isInteger(+sh.keep) ? String(+sh.keep) : (+sh.keep).toFixed(2)) : "";
+  return `<div class="dtop"><button id="dr-prev" ${ix > 0 ? "" : "disabled"}>◀ اليوم اللي قبله</button><b>${esc(dayLbl)}</b><button id="dr-next" ${ix < days.length - 1 ? "" : "disabled"}>اليوم اللي بعده ▶</button></div>
+    <div class="dtop2"><button id="dr-today">النهاردة</button><button id="dr-hist">📅 سجل الأيام</button><button id="dr-exp">💸 المصاريف</button></div>
     <div class="dgrid">
-      ${card("🏳", "افتتاحي الدرج", opening)}${card("🛒", "كاش مبيعات المخزن", r2(d.sale_in + z.sale_in), "#2E7D32")}${card("↩", "كاش مرتجعات", r2(d.ref_out + z.ref_out), "#C62828")}
-      ${d.use_acc ? card("💳", "تحصيل عمليات الحسابات", r2(d.acc_in + z.acc_in), "#2E7D32") + card("💸", "كاش لعملاء (إضافة رصيد)", r2(d.acc_out + z.acc_out), "#C62828") : ""}
-      ${card("➕", "داخل يدوي", r2(d.man_in + pin), "#2E7D32")}${card("➖", "خارج يدوي", r2(d.man_out + pout), "#C62828")}
-      ${card("📊", "صافي النهاردة", net, net < 0 ? "#C62828" : "#2E7D32")}${card("🧮", "المفروض يبقى في الدرج", expected, expected < 0 ? "#C62828" : "#4A148C", true)}
+      ${tile("opening", "🏁 افتتاحي الدرج", fmt2(opening), "#212121")}${tile("sale_in", "🛒 كاش مبيعات المخزن", fmt2(d.sale_in + z.sale_in), "#212121")}${tile("ref_out", "↩ كاش مرتجعات", fmt2(d.ref_out + z.ref_out), "#212121")}
+      ${ua ? tile("acc_in", "💳 تحصيل عمليات الحسابات", fmt2(d.acc_in + z.acc_in), "#212121") + tile("acc_out", "💸 كاش لعملاء (إضافة رصيد)", fmt2(d.acc_out + z.acc_out), "#C62828") : ""}
+      ${tile("man_in", "➕ داخل يدوي", fmt2(d.man_in + pin), "#212121")}${tile("man_out", "➖ خارج يدوي", fmt2(d.man_out + pout), "#212121")}
+      ${tile("net", "📊 صافي النهاردة", (net > 0 ? "+" : "") + fmt2(net), net >= 0 ? "#2E7D32" : "#C62828")}${tile("expected", "🧮 المفروض يبقى في الدرج", fmt2(expected), "#4A148C")}
     </div>
+    <div class="dopt"><span>افتتاحي:</span><input id="dr-open" inputmode="decimal" value="${opening ? esc(Number.isInteger(opening) ? String(opening) : opening.toFixed(2)) : ""}" placeholder="0" ${closed ? "disabled" : ""}><button id="dr-osave" ${closed ? "disabled" : ""}>حفظ الافتتاحي</button></div>
+    <label class="dchk2"><input type="checkbox" id="dr-acc" ${drUseAcc(d) ? "checked" : ""}> احسب تحصيل عمليات الحسابات (اللي العميل دفعه) كاش داخل الدرج</label>
     ${info.length ? `<div class="dinfo">${info.map(esc).join("<br>")}</div>` : ""}
-    ${closed ? "" : `<div class="cardframe"><div class="r2"><input id="dr-open" inputmode="decimal" value="${opening}" placeholder="الافتتاحي"><button class="addbtn" id="dr-osave" style="background:#455A64">حفظ الافتتاحي</button></div>
-      <select id="dr-kind">${(sh.kinds || []).map((k) => `<option>${esc(k)}</option>`).join("")}</select>
-      <div class="r2"><input id="dr-amt" inputmode="decimal" placeholder="المبلغ"><input id="dr-note" placeholder="ملاحظة (مثلاً: شاي، غدا...)"></div>
-      <div class="r2" style="align-items:center"><label style="font-weight:800;display:flex;gap:6px;align-items:center"><input type="checkbox" id="dr-cash" checked style="width:auto;margin:0"> كاش فعلاً (بأثّر على الدرج)</label><button class="addbtn" id="dr-add" style="background:#2E7D32">✔ سجّل</button></div></div>`}
-    <div class="ctable"><div class="dhead"><span>الوقت</span><span>النوع • الملاحظة</span><span>داخل</span><span>خارج</span></div>
-      ${rows.map((r, i) => `<div class="drow" data-dr="${i}" style="${r.c ? "" : "color:#9E9E9E"}"><span class="m">${esc(r.ts || "")}</span><span><b>${esc(r.k)}</b>${r.c ? "" : " (مش كاش)"}<small>${esc(r.n || "")}${r.lid ? " — دوس تعدّل" : ""}</small></span>
-        <span style="color:#2E7D32;font-weight:900">${r.di > 0 ? fmt(r.a) : ""}</span><span style="color:#C62828;font-weight:900">${r.di < 0 ? fmt(r.a) : ""}</span></div>`).join("") || `<div class="empty">مفيش حركات</div>`}
-    </div>
-    ${closed ? `<div class="result ${Math.abs(diff) < 0.01 ? "ok" : "warn"}" style="margin-top:10px;font-size:17px;text-align:center">اتعدّ ${fmt(d.counted)} • ${Math.abs(diff) < 0.01 ? "✅ مظبوط" : diff > 0 ? "زيادة " + fmt(diff) : "عجز " + fmt(-diff)}</div>
-      <button class="btn" id="dr-reopen" style="width:100%;margin-top:8px;background:#EDE7F6;color:#4A148C">🔓 فتح اليوم تاني</button>` :
-    `<div class="cardframe" style="margin-top:10px"><div class="r2"><div><small style="font-weight:800">اللي عدّيته في الدرج فعلاً</small><input id="dr-count" inputmode="decimal" placeholder="${fmt(expected)}"></div>
-      <div><small style="font-weight:800">سيب لبكرة</small><input id="dr-keep" inputmode="decimal" value="${esc(sh.keep && sh.keep !== "0" ? sh.keep : "")}" placeholder="الكل"></div></div>
-      <div class="result" id="dr-diff">فاضي = زي المفروض</div>
-      <button class="btn" id="dr-close" style="width:100%;background:#C62828;color:#fff">🔒 اقفل اليوم</button></div>`}`;
+    <div class="dadd"><select id="dr-kind">${(sh.kinds || Object.keys(KINDS_MAP)).map((k) => `<option>${esc(k)}</option>`).join("")}</select>
+      <div class="r2"><input id="dr-amt" inputmode="decimal" placeholder="المبلغ"><input id="dr-note" placeholder="ملاحظة (مثلاً: شاي، غدا، فلان...)" enterkeyhint="done"></div>
+      <div class="r2" style="align-items:center"><label class="dchk2" style="margin:0;flex:1"><input type="checkbox" id="dr-cash" checked> كاش فعلاً (يأثر على الدرج)</label><button id="dr-add">✔ سجّل</button></div></div>
+    <div class="ltw dtw" id="dtw"><table class="dtab"><thead><tr>${["الوقت", "النوع", "داخل", "خارج", "كاش؟", "ملاحظة"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>` +
+      rows.map((r, i) => `<tr data-dr="${i}" class="${r.c ? "" : "nc"}${S.drSel === i ? " on" : ""}"${r.pend ? ' style="opacity:.65"' : ""}><td>${esc(r.ts || "")}</td><td class="k">${esc(r.k)}</td>
+        <td class="in">${r.di > 0 ? fmt2(r.a) : ""}</td><td class="out">${r.di < 0 ? fmt2(r.a) : ""}</td><td>${r.c ? "كاش" : "مش كاش"}</td><td class="n">${esc(r.n || "")}</td></tr>`).join("") +
+    `</tbody></table></div>
+    <button class="ddel" id="dr-del">🗑 مسح الحركة المحددة</button>
+    <div class="dend"><div class="r2" style="align-items:center"><b class="lc">اللي عدّيته في الدرج فعلاً:</b><input id="dr-count" inputmode="decimal" placeholder="${fmt2(expected)}" value="${closed ? esc(String(+d.counted)) : ""}" ${closed ? "disabled" : ""}></div>
+      <div class="r2" style="align-items:center"><b class="lk">سيب لبكرة:</b><input id="dr-keep" class="keep" inputmode="decimal" placeholder="كله" value="${esc(keep0)}" ${closed ? "disabled" : ""}></div>
+      <div class="r2"><button id="dr-close" class="cls" ${closed ? "disabled" : ""}>🔒 اقفل اليوم</button><button id="dr-reopen" ${closed ? "" : "disabled"}>فتح اليوم تاني</button></div>
+      <div class="dres" id="dr-diff">${diffHtml(diff)}${closed ? `   (اتقفل ${esc(String(d.closed))})` : ""}</div></div>`;
 }
 function wireDrawer(sh) {
   const d = curDrawer(sh), days = drawerDays(sh), ix = days.indexOf(d.day);
-  if ($("dr-prev")) $("dr-prev").onclick = () => { S.drDay = days[ix - 1]; renderShop(); };
-  if ($("dr-next")) $("dr-next").onclick = () => { S.drDay = days[ix + 1]; renderShop(); };
+  if (!d.day || d.error) return;
+  const closed = !!d.closed;
+  const go2 = (day) => { S.drDay = day; S.drSel = null; renderShop(); };
+  $("dr-prev").onclick = () => { if (ix > 0) go2(days[ix - 1]); };
+  $("dr-next").onclick = () => { if (ix < days.length - 1) go2(days[ix + 1]); };
+  $("dr-today").onclick = () => go2((sh.drawer || {}).day || days[days.length - 1]);
   $("dr-exp").onclick = () => go("exp");
-  $("dr-hist").onclick = () => simpleSheet(`<div class="who">📅 سجل أيام الدرج</div><div class="hist" style="margin-top:10px">` +
-    (sh.hist || []).map(([dy, op, ex, c]) => { const df = c == null ? null : r2(c - ex); return `<div data-hd="${dy}"><span class="d">${esc(dy.slice(5))}</span><span class="n">افتتاحي ${fmt(op)} • المفروض ${fmt(ex)}<br><small>${c == null ? "لسه" : "اتعدّ " + fmt(c)}</small></span><span class="a" style="color:${df == null ? "var(--muted)" : Math.abs(df) < 0.01 ? "var(--ok)" : "var(--bad)"}">${df == null ? "" : Math.abs(df) < 0.01 ? "✅ 0" : (df > 0 ? "+" : "") + fmt(df)}</span></div>`; }).join("") +
-    `</div><div class="actions"><button class="btn cancel" id="f-cancel">رجوع</button></div>`);
-  const rows = [];
-  for (const e of (d.entries || [])) rows.push({ id: e[0], k: e[2], a: e[4], n: e[5], tx: e[7] });
-  if (d.use_acc) for (const g of (d.given || [])) rows.push({ lid: g[4] });
+  // 📅 سجل أيام الدرج = نفس جدول show_history (اليوم/افتتاحي/المفروض/اللي اتعدّ/الفرق) ودوستين على يوم = يفتحه
+  $("dr-hist").onclick = () => {
+    let tot = 0;
+    const hist = sh.hist || [];
+    const body = hist.map(([dy, op, ex, c], i) => {
+      const df = c == null ? null : r2(c - ex); if (df != null) tot += df;
+      return `<tr data-hd="${esc(dy)}"><td>${esc(dy)}</td><td>${fmt2(op)}</td><td>${fmt2(ex)}</td><td>${c == null ? "لسه" : fmt2(c)}</td>
+        <td style="color:${df == null || Math.abs(df) < 0.005 ? "#000" : df > 0 ? "#008000" : "#FF0000"}">${df == null ? "" : Math.abs(df) < 0.005 ? "✅ 0" : df > 0 ? "+" + fmt2(df) : "-" + fmt2(-df)}</td></tr>`;
+    }).join("");
+    qwin("qw-dh", "📅 سجل أيام الدرج", `<div class="ltw dtw" style="flex:1;min-height:0;overflow:auto"><table class="dtab"><thead><tr>${["اليوم", "افتتاحي", "المفروض", "اللي اتعدّ", "الفرق"].map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>
+      <div style="font-weight:800;margin-top:8px">مجموع الزيادة/العجز في الأيام المقفولة: ${tot >= 0 ? "+" : "-"}${fmt2(Math.abs(tot))} ج   (دوس مرتين على يوم عشان تفتحه)</div>`, true);
+    let last = null;
+    document.querySelectorAll("#qw-dh [data-hd]").forEach((tr) => tr.onclick = () => {
+      const dy = tr.dataset.hd;
+      if (last === dy) {
+        if (!days.includes(dy)) { toast("اليوم ده قديم — افتحه من الكمبيوتر (الموبايل فيه آخر 7 أيام)", true); return; }
+        qclose("qw-dh"); go2(dy); return;
+      }
+      last = dy; document.querySelectorAll("#qw-dh [data-hd]").forEach((x) => x.classList.toggle("on", x === tr));
+    });
+  };
+  $("dr-acc").onchange = () => pushOp("drawer_use_acc", { on: $("dr-acc").checked }, $("dr-acc").checked ? "💳 تحصيل الحسابات هيتحسب في الدرج" : "💳 تحصيل الحسابات مش هيتحسب في الدرج");
+  const rows = drRows(sh, d);
   document.querySelectorAll("[data-dr]").forEach((el) => el.onclick = () => {
-    const r = rows[+el.dataset.dr]; if (!r) return;
-    if (r.lid) { const lg = findLog(r.lid); if (lg) openLogEdit(lg); else toast("الحركة دي قديمة — عدّلها من الكمبيوتر", true); return; }
-    if (d.closed) { toast("اليوم ده مقفول — افتحه الأول", true); return; }
-    if (pendingOps().some((o) => o.kind === "drawer_entry_delete" && o.payload.id === r.id)) { toast("⏳ مستني الكمبيوتر", true); return; }
-    let msg = `تمسح الحركة دي؟\n${r.k} — ${fmt(r.a)}\n${r.n || ""}`;
-    if (r.tx) msg += "\n\n(مربوطة بدفتر الشكك: السداد هيتمسح من الدفتر كمان، والدين يرجع على الزبون)";
-    if (confirm(msg)) pushOp("drawer_entry_delete", { id: r.id, day: d.day, amount: r.a, title: r.k, ledger: true }, "🗑 هتتمسح لما الكمبيوتر يسجّل");
+    S.drSel = +el.dataset.dr;
+    document.querySelectorAll("[data-dr]").forEach((x) => x.classList.toggle("on", x === el));
   });
-  if (d.closed) { $("dr-reopen").onclick = () => { if (confirm(`تفتح يوم ${d.day} تاني؟`)) pushOp("drawer_reopen", { day: d.day }, "🔓 اليوم هيتفتح لما الكمبيوتر يسجّل"); }; return; }
-  $("dr-osave").onclick = () => { const v = toNum($("dr-open").value); if (!(v >= 0)) return; pushOp("drawer_opening", { day: d.day, opening: r2(v) }, `💵 الافتتاحي ${fmt(v)}`); };
-  $("dr-add").onclick = () => {
-    const a = toNum($("dr-amt").value); if (!(a > 0)) { toast("⚠️ اكتب المبلغ", true); return; }
-    pushOp("drawer_entry", { day: d.day, label: $("dr-kind").value, amount: r2(a), note: $("dr-note").value.trim(), cash: $("dr-cash").checked }, `💵 ${$("dr-kind").value.replace(/^\S+\s/, "")} ${fmt(a)}`);
+  $("dr-del").onclick = () => {
+    const r = S.drSel == null ? null : rows[S.drSel];
+    if (!r) { toast("اضغط على الحركة اللي عايز تمسحها في الجدول الأول.", true); return; }
+    if (r.pend || (!r.id && !r.lid)) { toast(PEND_EDIT, true); return; }
+    if (r.lid) {
+      // سطر «تلقائي»: جاي من «إضافة رصيد» في الحسابات — زي الكمبيوتر: ما بيتمسحش من هنا
+      const msg = "⚠️ الحركة دي مش بتتمسح من هنا\n\nالحركة دي جاية تلقائي من «إضافة رصيد» في الحسابات" + (r.n ? `\n(${r.n.split("  (")[0]})` : "") + ".\n\n" +
+        "• لو العملية ما حصلتش أصلاً: امسحها من سجل العمليات ← حركات الحسابات\n   (هيرجع رصيد الحساب، وتتشال العمولة من الأرباح، والدرج يتظبط لوحده).\n" +
+        "• لو حصلت بس الكاش اللي اديته غلط: عدّل «واصل» فيها — ما تمسحهاش.\n\nتفتحها في سجل العمليات؟";
+      if (confirm(msg)) { const lg = findLog(r.lid); if (lg) openLogEdit(lg); else toast("الحركة دي قديمة — عدّلها من الكمبيوتر", true); }
+      return;
+    }
+    if (closed) { toast("اليوم ده مقفول. دوس «فتح اليوم تاني» الأول.", true); return; }
+    if (pendingOps().some((o) => o.kind === "drawer_entry_delete" && o.payload.id === r.id)) { toast("⏳ مستني الكمبيوتر", true); return; }
+    if (!confirm(`مسح حركة\n\nتمسح الحركة دي؟\n\n${r.k}  —  ${fmt2(r.a)} ج.م\n${r.n || ""}`)) return;
+    let led = false;
+    if (r.tx) led = confirm("دفتر الشكك\n\nالحركة دي اتسجلت من دفتر الشكك.\nأمسح السداد كمان من الدفتر (فيرجع الدين على الزبون)؟");
+    else if (/شكك/.test(r.k)) alert("تنبيه\n\nدي كانت حركة تحصيل شكك متسجلة بإيدك (مش مربوطة بالدفتر) — لو الزبون ما دفعش فعلاً، امسح السداد كمان من دفتر الشكك.");
+    S.drSel = null;
+    pushOp("drawer_entry_delete", { id: r.id, day: d.day, amount: r.a, title: r.k, ledger: led }, "🗑 هتتمسح لما الكمبيوتر يسجّل");
   };
-  const expected = +($("dr-count").placeholder.replace(/,/g, "")) || 0;
-  const upd = () => {
-    const raw = $("dr-count").value.trim(), c = raw ? toNum(raw) : expected, keep = $("dr-keep").value.trim() ? toNum($("dr-keep").value) : null;
-    const df = r2(c - expected), el = $("dr-diff");
-    el.className = "result " + (Math.abs(df) < 0.01 ? "ok" : "warn");
-    el.innerHTML = (Math.abs(df) < 0.01 ? "✅ مظبوط" : df > 0 ? `زيادة ${fmt(df)}` : `عجز ${fmt(-df)}`) +
-      (keep !== null && keep < c - 0.004 ? `<br>🏠 للبيت ${fmt(r2(c - keep))} • 🪙 لبكرة ${fmt(keep)}` : "");
+  const saveOpen = () => { if (closed) return; const v = toNum($("dr-open").value) || 0; if (!(v >= 0)) return; pushOp("drawer_opening", { day: d.day, opening: r2(v) }, `💵 الافتتاحي ${fmt2(v)}`); };
+  $("dr-osave").onclick = saveOpen;
+  $("dr-open").onkeydown = (e) => { if (e.key === "Enter") saveOpen(); };      // Enter = حفظ الافتتاحي
+  const add = () => {
+    const a = toNum($("dr-amt").value);
+    if (!(a > 0)) { alert("المبلغ\n\nاكتب المبلغ الأول."); $("dr-amt").focus(); return; }
+    let day = d.day;
+    if (closed) {
+      const wd = (sh.drawer || {}).day;
+      const nxt = wd && wd > d.day ? wd : "اليوم اللي بعده";
+      if (!confirm(`اليوم مقفول\n\nيوم ${d.day} مقفول.\nتسجّل الحركة دي على اليوم اللي بعده (${nxt})؟`)) return;
+      if (wd && wd > d.day) day = wd;      // الكمبيوتر بيحطها على أول يوم مفتوح بعده لوحده (active_day)
+    }
+    const lbl = $("dr-kind").value;
+    pushOp("drawer_entry", { day, label: lbl, amount: r2(a), note: $("dr-note").value.trim(), cash: $("dr-cash").checked }, `💵 ${(KINDS_MAP[lbl] || [lbl])[0]} ${fmt2(a)}`);
+    if (day !== d.day) { S.drDay = day; renderShop(); }
+    setTimeout(() => { if ($("dr-amt")) $("dr-amt").focus(); }, 50);
   };
-  $("dr-count").oninput = upd; $("dr-keep").oninput = upd; upd();
-  $("dr-close").onclick = () => {
-    const raw = $("dr-count").value.trim(), c = raw ? toNum(raw) : expected, keep = $("dr-keep").value.trim() ? toNum($("dr-keep").value) : null;
-    if (!(c >= 0)) return;
-    if (expected < 0 && !raw) { toast("⚠️ المفروض بالسالب — عدّ الفلوس واكتب الرقم", true); return; }
-    const left = keep !== null && keep < c ? keep : c;
-    if (!confirm(`المفروض ${fmt(expected)} • اتعدّ ${fmt(c)}\nتقفل يوم ${d.day}؟ (افتتاحي بكرة ${fmt(left)})`)) return;
+  $("dr-add").onclick = add;
+  $("dr-amt").onkeydown = (e) => { if (e.key === "Enter") add(); };      // Enter = سجّل (زي الكمبيوتر)
+  $("dr-note").onkeydown = (e) => { if (e.key === "Enter") add(); };
+  if (closed) {
+    $("dr-reopen").onclick = () => pushOp("drawer_reopen", { day: d.day }, "🔓 اليوم هيتفتح لما الكمبيوتر يسجّل");
+    return;
+  }
+  const expected = drCalc(sh, d).expected;
+  const counted = () => { const raw = $("dr-count").value.trim(); return raw ? (toNum(raw) || 0) : expected; };
+  const upd = () => { $("dr-diff").innerHTML = (() => { const df = r2(counted() - expected); return Math.abs(df) < 0.005 ? `<span style="color:#2E7D32">✅ مظبوط</span>` : df > 0 ? `<span style="color:#2E7D32">🟢 زيادة ${fmt2(df)} ج</span>` : `<span style="color:#C62828">🔴 عجز ${fmt2(-df)} ج</span>`; })(); };
+  $("dr-count").oninput = upd;
+  const close = () => {
+    const raw = $("dr-count").value.trim(), c = counted();
+    const keepTxt = $("dr-keep").value.trim(), keep = keepTxt ? (toNum(keepTxt) || 0) : null;
+    const take = keep !== null && keep < c - 0.004 ? r2(c - keep) : 0, left = r2(c - take), df = r2(c - expected);
+    let msg = `قفل اليوم\n\nالمفروض: ${fmt2(expected)}\nاللي عدّيته: ${fmt2(c)}` + (raw ? "" : "  (ما كتبتش رقم = زي المفروض)") + "\n" +
+      (Math.abs(df) < 0.005 ? "مظبوط ✔" : df > 0 ? `زيادة ${fmt2(df)}` : `عجز ${fmt2(-df)}`);
+    if (take > 0) msg += `\n\n🏠 هيتسجل «سحب للبيت»: ${fmt2(take)}\n🪙 ويفضل في الدرج لبكرة: ${fmt2(left)}`;
+    msg += `\n\nأقفل اليوم؟ (الافتتاحي بتاع بكرة هيبقى ${fmt2(left)})`;
+    if (!confirm(msg)) return;
     pushOp("close_day", { day: d.day, counted: r2(c), expected, keep: keep !== null ? r2(keep) : null }, "🔒 اليوم هيتقفل لما الكمبيوتر يسجّل");
   };
+  $("dr-close").onclick = close;
+  $("dr-count").onkeydown = (e) => { if (e.key === "Enter") close(); };      // Enter في العدّ أو «سيب لبكرة» = قفل اليوم (بيسأل الأول)
+  $("dr-keep").onkeydown = (e) => { if (e.key === "Enter") close(); };
 }
 
 // ======================= ✏️ تعديل / مسح حركة (زي «سجل العمليات» في الكمبيوتر) =======================
@@ -3181,10 +3357,11 @@ function openService() {
     res.innerHTML = `🔧 ${esc(name)}${part ? " + 📦 " + esc(part[1]) : ""} • ربح ${fmt(r2(price - cost))}` + (debt ? `<br>📒 الباقي ${fmt(debt)} شكك` : "");
     $("v-led").classList.toggle("hidden", !debt);
     if (debt) {
-      const opts = ledgerChoices($("v-cname").value.trim(), ledPick);
-      $("v-led").innerHTML = `<div class="sect">الشكك على مين؟</div><div class="choices">` + (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("") : `<div class="result">اكتب اسم العميل فوق</div>`) +
-        `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 أختار على الكمبيوتر</button></div>`;
-      $("v-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = b.dataset.l ? +b.dataset.l : null; upd(); });
+      if (true) ledPick = ledAuto($("v-cname").value.trim(), ledPick);
+      const opts = ledgerChoices($("v-cname").value.trim(), typeof ledPick === "number" ? ledPick : null);
+      $("v-led").innerHTML = `<div class="sect">الشكك على مين؟</div><div class="choices">` + (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("") : ($("v-cname").value.trim() ? "" : `<div class="result">اكتب اسم العميل فوق</div>`)) +
+        ledNewBtn($("v-cname").value.trim(), ledPick, opts.length) + `</div>`;
+      $("v-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = ledVal(b.dataset.l); upd(); });
     }
     $("v-ok").disabled = false;
     return { price, cost, paid: paidV, debt };
@@ -3195,8 +3372,9 @@ function openService() {
   $("v-ok").onclick = () => {
     const c = upd(); if (!c) return;
     const nm = $("v-cname").value.trim() || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : "");
+    if (c.debt && ledPick === null) { toast(nm ? LED_ASK : `الباقي ${fmt(c.debt)} ج.م هيترحّل للشكك — اكتب اسم العميل`, true); return; }
     pushOp("service", { name, price: r2(c.price), part_id: part ? part[0] : null, part: part ? "" : $("v-part").value.trim(),
-      cost: part ? 0 : r2(c.cost), customer: nm, paid: c.paid === null ? null : r2(c.paid), ledger_id: c.debt ? ledPick : null,
+      cost: part ? 0 : r2(c.cost), customer: nm, paid: c.paid === null ? null : r2(c.paid), ...ledFields(c.debt ? ledPick : null, nm),
       in_drawer: $("v-drawer").checked, profit: r2(c.price - c.cost) }, `🔧 ${name} ${fmt(c.price)} • ربح ${fmt(r2(c.price - c.cost))}`);
   };
 }
