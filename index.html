@@ -323,6 +323,9 @@
   .scrc > div:last-child { flex: 1; min-width: 0; } .scrc b { font-size: 15.5px; } .scrc small { display: block; font-size: 12.5px; font-weight: 700; color: #455A64; margin-top: 3px; }
   .srk { min-width: 52px; background: #FCE4EC; color: #AD1457; font-size: 24px; font-weight: 900; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
   .kscan::placeholder { font-size: 13px; }
+  .kscanrow { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .kscanrow .kscan { margin-bottom: 0; flex: 1; min-width: 0; }
+  .ksortp { white-space: nowrap; font-size: 13.5px; font-weight: 800; color: #6A1B9A; display: flex; align-items: center; gap: 3px; }
+  .ksortp input { width: 18px; height: 18px; accent-color: #6A1B9A; }
   .kscan { width: 100%; font-size: 16px; font-weight: 800; padding: 13px 10px; border: 2px solid #7B1FA2; border-radius: 8px; margin-bottom: 6px; }
   .ksugg { background: #fff; border: 2px solid #6A1B9A; border-radius: 8px; margin-bottom: 7px; max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .ksugg div { padding: 10px 9px; font-weight: 800; font-size: 14.5px; border-bottom: 1px solid #F3E5F5; cursor: pointer; }
@@ -579,6 +582,13 @@ function normAr(t) {
   if (!t) return "";
   return String(t).replace(/[ً-ٰٟـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
     .split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+}
+// «النوع» من اسم الصنف = name_type في store.py: الكلام العربي اللي في الأول لحد أول كلمة فيها إنجليزي/أرقام ← [النوع، زيادة؟، الاسم]
+function nameType(name) {
+  const w = normAr(name).replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+  let i = 0;
+  while (i < w.length && !/[\p{N}a-z]/u.test(w[i])) i++;
+  return [w.slice(0, i).join(" "), i < w.length && !/[a-z]/.test(w[i]) ? 1 : 0, w.join(" ")];
 }
 function nameScore(a0, b0) {
   const a = normAr(a0), b = normAr(b0);
@@ -2081,7 +2091,8 @@ function cartTotals() {
 }
 function cashierHtml() {
   const ret = !!S.retMode;
-  return `<input id="k-scan" class="kscan" placeholder="🔎 اسكان الباركود هنا (أو اكتب اسم المنتج واضغط Enter)" autocomplete="off" enterkeyhint="search">
+  return `<div class="kscanrow"><input id="k-scan" class="kscan" placeholder="🔎 اسكان الباركود هنا (أو اكتب اسم المنتج واضغط Enter)" autocomplete="off" enterkeyhint="search">
+    <label class="ksortp"><input type="checkbox" id="k-sortp" ${LS.get("k_sort_price", false) ? "checked" : ""}> 💲 رتّب بالسعر</label></div>
     <div id="k-sugg" class="ksugg hidden"></div>
     <div id="k-owner" class="kowner hidden"><span id="k-owner-t"></span><button class="lb blue" id="k-owner-e">✏️ تعديل الصنف</button></div>
     <div class="ctable"><div class="khead"><span>الصنف</span><span>السعر</span><span>الكمية</span><span>الإجمالي</span><span></span></div><div id="k-rows"></div></div>
@@ -2163,12 +2174,19 @@ function wireCashier() {
     const dg = txt.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
     if (txt.length < 2 || /^\d+$/.test(dg.replace(/\s/g, ""))) { box.classList.add("hidden"); return; }
     const tk = normAr(txt).split(" ").filter(Boolean);
-    const hits = prods().filter((p) => tk.every((t) => normAr(p[1] + " " + (p[2] || "")).includes(t)));   // كل الأصناف المطابقة (مش أول 12 بس)
+    // كل الأصناف المطابقة (مش أول 12 بس)، ومترتبة زي الكمبيوتر (suggest): الكلام بالظبط ورا بعض ← بيبدأ بأول كلمة ← بالاسم (النوع الواحد جنب بعض)
+    // جوه كل نوع (nameType = name_type): بالماركة، أو بالسعر من الأرخص لو «💲 رتّب بالسعر» متعلّمة، واللي فيه زيادة زي «2متر» في آخر النوع
+    const phrase = tk.join(""), byPrice = !!$("k-sortp")?.checked, cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+    const hits = prods().filter((p) => tk.every((t) => normAr(p[1] + " " + (p[2] || "")).includes(t)))
+      .map((p) => { const h = normAr(p[1] + " " + (p[2] || "")).replace(/ /g, ""), nt = nameType(p[1]);
+        return [h.includes(phrase) ? 0 : 1, h.startsWith(tk[0]) ? 0 : 1, nt[0], nt[1], byPrice ? +p[3] || 0 : 0, nt[2], p]; })
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1] || cmp(a[2], b[2]) || a[3] - b[3] || a[4] - b[4] || cmp(a[5], b[5])).map((x) => x[6]);
     box.innerHTML = hits.map((p) => { const q = r2(p[4] - pendingQty(p[0])); return `<div data-ks="${p[0]}">${esc(p[1])}   —   ${fmt(p[3])} ج.م   (متاح ${fmt(q)})${q <= 0 ? " ⚠️ خلصان" : ""}</div>`; }).join("") || `<div style="color:#999">مفيش صنف بالاسم ده</div>`;
     box.classList.remove("hidden");
     box.querySelectorAll("[data-ks]").forEach((el) => el.onclick = () => { cartAdd(prodById(+el.dataset.ks)); scan.value = ""; box.classList.add("hidden"); rows(); upd(); });
   }
   scan.oninput = sugg;
+  $("k-sortp").onchange = (e) => { LS.set("k_sort_price", e.target.checked); if (!$("k-sugg").classList.contains("hidden")) sugg(); scan.focus(); };
   scan.onkeydown = (e) => {
     if (e.key !== "Enter") return;
     const txt = scan.value.trim(); scan.value = ""; $("k-sugg").classList.add("hidden");
