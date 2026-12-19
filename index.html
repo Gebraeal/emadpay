@@ -762,6 +762,7 @@ function pendingOps() {
 // اليوم والساعة بتوقيت الموبايل (مصر) — مش UTC
 const p2 = (n) => String(n).padStart(2, "0");
 function localDay(iso) { const d = iso ? new Date(iso) : new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; }
+function localHM(iso) { const d = new Date(iso); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; }      // وقت الدرج: 24 ساعة زي الكمبيوتر
 function localStamp(iso) {     // نفس شكل وقت الحركة في الكمبيوتر: 12-17 02:40 PM
   const d = new Date(iso), h = d.getHours();
   return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(h % 12 || 12)}:${p2(d.getMinutes())} ${h < 12 ? "AM" : "PM"}`;
@@ -1670,7 +1671,7 @@ function openAccount(aid) {
         : `<input class="bigin" id="d-ded" inputmode="decimal" placeholder="المبلغ اللي هيتخصم من البرنامج">`}
       ${credit ? `<label class="pchk"><input type="checkbox" id="d-pers"> 🏠 حاجة شخصية ليا (مش لزبون)</label>` : ""}
       <input class="bigin small" id="d-name" placeholder="اسم الزبون (اختياري)" autocomplete="off">
-      <div class="row3"><input class="midin" id="d-paid" inputmode="decimal" placeholder="واصل"><input class="midin green" id="d-comm" inputmode="decimal" placeholder="العمولة"><input class="midin red" id="d-exp" readonly tabindex="-1" placeholder="المفروض"></div>
+      <div class="row3"><input class="midin" id="d-paid" inputmode="decimal" placeholder="واصل"><input class="midin green" id="d-comm" inputmode="decimal" placeholder="العمولة"><input class="midin red" id="d-exp" inputmode="decimal" placeholder="المفروض"></div>
       ${dchk("d-dr", "💵 الفلوس دخلت الدرج")}
     </div>
     <div id="pg-add" class="hidden">
@@ -1725,10 +1726,10 @@ function openAccount(aid) {
       const C = v("d-comm");
       const sug = P && base ? r2(P - base) : null;
       ph("d-comm", sug > 0.004 ? `العمولة  ${fmt(sug)}` : "العمولة");
-      if (P && C !== null && !isNaN(C) && C >= 0 && base && base + C > 0) P = r2(base + C);
-      $("d-exp").value = P ? fmt(P) : "";
+      if (P && C !== null && !isNaN(C) && base && base + C > 0) P = r2(base + C);   // بالسالب مسموح (سامحته ← خسارة)
+      if (document.activeElement !== $("d-exp")) $("d-exp").value = P ? fmt(P) : "";   // ما نكتبش فوق اللي بتكتبه
       const R = v("d-paid");
-      if ([D, R, C].some((x) => x !== null && Number.isNaN(x)) || (C !== null && C < 0)) return { msg: "⚠️ اكتب أرقام صحيحة.", bad: 1, delta: 0 };
+      if ([D, R, C].some((x) => x !== null && Number.isNaN(x)) || (C !== null && base && base + C <= 0)) return { msg: "⚠️ اكتب أرقام صحيحة.", bad: 1, delta: 0 };
       if (!D || !P) return { msg: "", bad: 1, delta: 0 };
       const name = $("d-name").value.trim();
       let X = 0;
@@ -1809,7 +1810,7 @@ function openAccount(aid) {
     res.textContent = c.msg;
     if (mode === "deduct") {
       $("d-name").placeholder = pers() ? "البيان (مثلاً: طلب أمازون)" : "اسم الزبون (اختياري)";
-      ["d-paid", "d-comm"].forEach((k) => $(k).disabled = pers());
+      ["d-paid", "d-comm", "d-exp"].forEach((k) => $(k).disabled = pers());
       $("d-dr").parentNode.classList.toggle("hidden", pers());
       drT("d-dr", "💵 الفلوس دخلت الدرج", "🚶 الفلوس اتقبضت برا المحل (مش هتدخل الدرج)");
     }
@@ -1849,6 +1850,16 @@ function openAccount(aid) {
     ["deduct", "add", "transfer"].forEach((m) => $("pg-" + m).classList.toggle("hidden", m !== mode)); upd();
     setTimeout(() => { const f = mode === "deduct" ? (bm ? $("d-amt") : $("d-ded")) : mode === "add" ? $("a-amt") : $("t-sent"); if (f) f.focus(); }, 50);
   });
+  // 19 ديسمبر (عماد): «المفروض» بتتكتب فيها ← العمولة = المفروض − المبلغ لوحدها (زي الكمبيوتر _expected_edited)
+  $("d-exp").addEventListener("input", () => {
+    const E = v("d-exp"), A = bm ? v("d-amt") : null;
+    let D = v("d-ded");
+    if (bm && A > 0 && D === null) D = r2(A + bmFee(A));
+    if (!(D > 0) && rev) D = rev[0];
+    const base = bm && A > 0 ? A : D;
+    $("d-comm").value = E > 0 && base > 0 ? String(r2(E - base)) : "";   // أقل من المبلغ ← عمولة بالسالب (خسارة)
+  });
+  $("d-exp").addEventListener("blur", () => upd());
   host.querySelectorAll("#pg-deduct input,#pg-add input,#pg-transfer input,#c-lim").forEach((e) => e.addEventListener(e.type === "checkbox" ? "change" : "input", upd));
   if (bm) $("d-ded").addEventListener("input", () => { $("d-amt").value = ""; upd(); });       // عدّلت المخصوم بإيدك ← خانة المبلغ تتفضى
   $("a-full").onclick = () => { const A = v("a-amt"); if (!(A > 0)) { $("a-del").value = $("a-amt").value; upd(); return; }
@@ -3083,7 +3094,7 @@ function drPendCash(sh, d) {
   if (d.closed || !sh.drawer || d.day !== sh.drawer.day) return z;
   for (const o of pendingOps()) {
     const p = o.payload || {};
-    const add = (key, a, di, k, n) => { a = r2(a); if (!(a > 0.004)) return; z[key] = r2(z[key] + a); z.rows.push({ pend: true, ts: pendMark(o.status) + " " + localStamp(o.created_at).slice(6), k, di, a, n: n || "", c: 1 }); };
+    const add = (key, a, di, k, n) => { a = r2(a); if (!(a > 0.004)) return; z[key] = r2(z[key] + a); z.rows.push({ pend: true, ts: pendMark(o.status) + " " + localHM(o.created_at), k, di, a, n: n || "", c: 1 }); };
     if (o.kind === "ledger_tx") { if (p.cash && p.kind2 !== "disc") { if (p.type === "عليه") add("man_in", +p.amount, 1, "تحصيل شكك", p.name); else add("man_out", +p.amount, -1, "مديونية شكك (كاش)", p.name); } continue; }
     if (!p.in_drawer) continue;
     if (o.kind === "sale") add("sale_in", (+p.total || 0) - (+p.debt || 0), 1, "🛒 بيع", p.customer);
@@ -3105,15 +3116,38 @@ function drUseAcc(d) {      // علامة «احسب تحصيل عمليات ا�
   const p = pendingOps().filter((o) => o.kind === "drawer_use_acc").pop();
   return p ? !!p.payload.on : !!d.use_acc;
 }
+// 19 ديسمبر (عماد: «كشري جاي في النص من تحت» ← «الأحدث فوق عشان أفتكر آخر حاجة سجلتها»): الجدول مترتب بالوقت الحقيقي،
+// **الأحدث فوق** زي DrawerDB.table_rows، ووقت «إضافة رصيد (تلقائي)» بقى 24 ساعة («19:05» مش «07:05 PM»). اللي لسه ⏳ مستني (الأحدث) فوق خالص.
+function drTs(ts) {        // "2026-12-19 07:05 PM" / "2026-12-19 19:05" / "2026-12-19 19:05:12" ← "2026-12-19 19:05"
+  const m = /^(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*([AP]M))?)?$/i.exec((ts || "").trim());
+  if (!m) return null;
+  let h = m[2] === undefined ? 0 : +m[2];
+  const ap = (m[4] || "").toUpperCase();
+  if (ap === "PM" && h < 12) h += 12;
+  if (ap === "AM" && h === 12) h = 0;
+  return `${m[1]} ${String(h).padStart(2, "0")}:${m[3] || "00"}`;
+}
+function drNextDay(day) { const t = new Date(day + "T12:00:00"); t.setDate(t.getDate() + 1); return localDay(t); }
 function drRows(sh, d) {
   const closed = !!d.closed;
   const pend = closed ? [] : drPending(d.day);
+  const keyed = [];
+  for (const [id, ts, k, di, a, n, c, tx] of (d.entries || [])) {
+    let key = drTs(`${d.day} ${(ts || "").trim()}`) || d.day + " 00:00";
+    if (+key.slice(11, 13) < 6) key = drNextDay(d.day) + key.slice(10);      // بعد نص الليل وقبل 6 الصبح = لسه شغل اليوم ده
+    keyed.push([key, 0, id, { id, ts, k, di, a, n, c, tx }]);
+  }
+  if (d.use_acc) for (const [ts, acc, pa, v, lid] of (d.given || [])) {
+    const key = drTs(ts);
+    const show = !key ? (ts || "") : key.slice(0, 10) === d.day ? key.slice(11) : `${key.slice(5, 10)} ${key.slice(11)}`;
+    keyed.push([key || d.day + " 00:00", 1, lid, { lid, ts: show, k: "💸 إضافة رصيد (تلقائي)", di: -1, a: v, n: `${pa || "بدون اسم"} — ${acc}  (بيتعدّل من سجل العمليات)`, c: 1 }]);
+  }
+  keyed.sort((x, y) => (x[0] < y[0] ? 1 : x[0] > y[0] ? -1 : y[1] - x[1] || y[2] - x[2]));      // الأحدث فوق
   const rows = [];
-  for (const [id, ts, k, di, a, n, c, tx] of (d.entries || [])) rows.push({ id, ts, k, di, a, n, c, tx });
-  if (d.use_acc) for (const [ts, acc, pa, v, lid] of (d.given || [])) rows.push({ lid, ts: (ts || "").slice(0, 10) === d.day ? (ts || "").slice(11) : `${(ts || "").slice(5, 10)} ${(ts || "").slice(11)}`, k: "💸 إضافة رصيد (تلقائي)", di: -1, a: v, n: `${pa || "بدون اسم"} — ${acc}  (بيتعدّل من سجل العمليات)`, c: 1 });
   for (const o of pend) rows.push({ pend: true, ts: "⏳", k: o.kind === "expense" ? "مصروف" : (KINDS_MAP[o.payload.label] || [(o.payload.label || "").replace(/^\S+\s/, "")])[0], di: drNeg(o) ? -1 : 1, a: +o.payload.amount, n: o.payload.note || o.payload.category || "", c: o.payload.cash !== false });
   rows.push(...drPendCash(sh, d).rows);
-  return rows;
+  rows.reverse();      // المستني ⏳ = أحدث حاجة ← فوق خالص، والأحدث منه الأول
+  return rows.concat(keyed.map((x) => x[3]));
 }
 // نفس KINDS في drawer.py: الاسم اللي في القايمة ← النوع اللي بيتكتب في الجدول
 const KINDS_MAP = { "💸 مصروف (شاي/أكل/...)": ["مصروف", -1], "🏧 سحب من الدرج": ["سحب", -1], "➕ إيداع في الدرج": ["إيداع", 1],
