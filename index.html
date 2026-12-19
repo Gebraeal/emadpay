@@ -255,6 +255,16 @@
   /* 🪟 نوافذ زي الكمبيوتر (كشف الحساب / تسجيل معاملة) */
   .qwin-bg { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.38); display: flex; align-items: center; justify-content: center; padding: 10px; }
   .qwin-bg.full { padding: 0; background: #f0f0f0; }
+  /* ❓ «الزبون دفع أقل من المطلوب» = نفس QMessageBox الكمبيوتر (سؤال + 3 زراير) */
+  .qmsg { display: flex; align-items: center; gap: 12px; background: #fff; margin: -10px -10px 0; padding: 16px 12px; font-size: 15.5px; line-height: 1.7; white-space: pre-line; }
+  .qmsg i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #1565C0; color: #fff; font-style: normal; font-size: 20px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+  .qbtns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+  .qbtns button { min-height: 46px; padding: 6px 4px; background: #e1e1e1; border: 1px solid #adadad; border-radius: 3px; font-weight: 800; font-size: 13.5px; color: #000; }
+  .qbtns button.def { border: 2px solid #0078d7; background: #e5f1fb; }
+  /* اقتراحات الأسماء تحت خانة الاسم (زي QCompleter الكمبيوتر) */
+  .nsug { background: #fff; border: 1px solid #CFD8DC; border-radius: 10px; margin: -4px 0 8px; max-height: 260px; overflow: auto; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  .nsug button { display: block; width: 100%; text-align: right; padding: 11px 14px; border: 0; border-bottom: 1px solid #ECEFF1; background: none; font-weight: 800; font-size: 15px; color: #000; }
+  .nsug button:last-child { border-bottom: 0; }
   .qwin { background: #f0f0f0; width: 100%; max-width: 420px; max-height: 96vh; overflow: auto; border-radius: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.35); font-weight: 800; color: #000; }
   .qwin.full { max-width: none; height: 100%; max-height: none; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; }
   .qtitle { display: flex; align-items: center; gap: 8px; background: #fff; border-bottom: 1px solid #d0d0d0; padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top)); font-size: 14px; position: sticky; top: 0; z-index: 2; }
@@ -556,7 +566,7 @@ function go(tab, sub) {
 }
 window.addEventListener("popstate", () => {
   const qw = $("qwin-host") && $("qwin-host").lastElementChild;    // نافذة مفتوحة (كشف الحساب/المعاملة)؟ الرجوع يقفلها هي بس
-  if (qw) { qw.remove(); if (qw.id === "qw-stmt") S.stmt = null; return; }
+  if (qw) { qw.remove(); if (qw.id === "qw-stmt") S.stmt = null; if (qw._onclose) qw._onclose(); return; }
   if (S.tab !== "home") { S.tab = "home"; $("sheet-host").innerHTML = ""; render(); } });                // «آخر تحديث من المحل» قديم لو أكتر من نص ساعة
 
 const $ = (id) => document.getElementById(id);
@@ -1074,7 +1084,6 @@ function openPay(cid) {
     <div class="fld"><input id="f-req" inputmode="decimal"><label>المطلوب من العميل</label></div>
     <div class="fld big"><input id="f-paid" inputmode="decimal"><label>العميل دفع</label></div>
     <div class="result" id="f-res"></div>
-    <div id="f-short" class="hidden"></div>
     <div id="f-led" class="hidden"></div>
     <label class="dchk"><input type="checkbox" id="f-drawer" ${drawer ? "checked" : ""}><span id="f-drawer-t">💵 الفلوس دخلت الدرج</span></label>
     <div class="line"><span class="lbl">الدفع من حساب:</span><select id="f-acc">${accs.map((a) => `<option value="${a.id}" ${a.id === accSel ? "selected" : ""}>${esc(a.name)}  —  ${fmt(a.bal)} ج.م</option>`).join("")}</select></div>
@@ -1089,7 +1098,7 @@ function openPay(cid) {
   $("sh-copy").onclick = copy; copy();
   const dT = () => { $("f-drawer-t").textContent = $("f-drawer").checked ? "💵 الفلوس دخلت الدرج" : "🚶 الفلوس اتقبضت برا المحل (مش هتدخل الدرج)"; $("f-drawer").parentNode.classList.toggle("off", !$("f-drawer").checked); };
   $("f-drawer").onchange = dT; dT();
-  let reqTouched = false, shortChoice = "ledger", ledPick = null;
+  let reqTouched = false, shortChoice = null, shortKey = "", ledPick = null;   // shortChoice بيتحدد من الرسالة وقت «✔ تم»
   const pricing = S.snap.pricing;
   // عميل الشكك: المربوط، أو نفس الاسم بالظبط، أو اختيار
   const ledger = S.snap.ledger || [];
@@ -1113,16 +1122,14 @@ function openPay(cid) {
     const { bill, req, paid, paidBad } = vals();
     const res = $("f-res"); let cls = "", msg = "";
     const short = paid !== null && req > 0 && paid < req - 0.004;
-    $("f-short").classList.toggle("hidden", !short);
+    const overV = paid !== null && req > 0 && paid > req + 0.004 ? r2(paid - req) : 0;   // الزبون دفع أكتر
+    // الناقص: شكك ولا خصم ← رسالة «الزبون دفع أقل من المطلوب» وقت «✔ تم» (زي الكمبيوتر). اختيارك بيفضل لحد ما تغيّر الأرقام
+    // الزيادة: ربح ولا تتخصم من الشكك ← رسالة «الزبون دفع أكتر من المطلوب»
+    const key = short || overV ? `${req}|${paid}` : "";
+    const chosen = (short || overV) && shortKey === key ? shortChoice : null;
+    const over = overV && chosen === "ledger" ? overV : 0;
     let disc = 0;
-    if (short) {
-      const s = r2(req - paid);
-      $("f-short").innerHTML = `<div class="choices">
-        <button class="choice ${shortChoice === "ledger" ? "on" : ""}" data-c="ledger">📒 شكك (يترحّل باسم ${esc(name)})<small>الناقص ${fmt(s)} ج.م</small></button>
-        <button class="choice ${shortChoice === "disc" ? "on" : ""}" data-c="disc">✂️ خصم (يتسامح فيه)<small>الناقص ${fmt(s)} ج.م</small></button></div>`;
-      $("f-short").querySelectorAll(".choice").forEach((b) => b.onclick = () => { shortChoice = b.dataset.c; update(); });
-      if (shortChoice === "disc") disc = s;
-    }
+    if (chosen === "disc") disc = r2(req - paid);
     if (!(bill > 0)) { cls = "bad"; msg = "⚠️ اكتب قيمة الفاتورة بشكل صحيح."; }
     else if (!(req > 0)) { cls = "bad"; msg = "⚠️ اكتب المطلوب من العميل بشكل صحيح."; }
     else if (paidBad) { cls = "bad"; msg = "⚠️ المبلغ المدفوع لازم يكون رقم صحيح."; }
@@ -1130,15 +1137,18 @@ function openPay(cid) {
       const m = payMath(bill, req, disc, paid);
       const dTxt = disc > 0 ? `<br>(بعد الخصم ${fmt(disc)}: المطلوب فعلياً ${fmt(r2(req - disc))} ج.م)` : "";
       if (paid === null) { cls = "warn"; msg = `⚠️ لم يدفع: هيترحّل ${fmt(m.debt)} ج.م لدفتر الشكك باسم (${esc(name)}).<br>الربح المتوقع: ${fmt(m.profit)} ج.م`; }
+      else if (overV && !chosen) { cls = "ok"; msg = `✅ دفع كامل.<br>الربح: ${fmt(m.profit)} ج.م<br>❓ الزبون دفع ${fmt(overV)} ج.م زيادة — لما تدوس «✔ تم» هتختار: ربح ولا تتخصم من الشكك؟`; }
+      else if (over) { cls = "ok"; msg = `✅ دفع كامل.<br>الربح: ${fmt(r2(m.profit - over))} ج.م<br>📒 الزيادة ${fmt(over)} ج.م هتتخصم من الشكك`; }
       else if (m.debt === 0) { cls = "ok"; msg = `✅ دفع كامل.<br>الربح: ${fmt(m.profit)} ج.م` + dTxt; }
+      else if (!chosen) { cls = "warn"; msg = `المطلوب: ${fmt(req)}   |   دفع: ${fmt(paid)}   |   الناقص: ${fmt(r2(req - paid))} ج.م<br>❓ لما تدوس «✔ تم» هتختار: الناقص شكك ولا خصم؟`; }
       else { cls = "warn"; msg = `المطلوب: ${fmt(req)}   |   دفع: ${fmt(paid)}   |   الناقص: ${fmt(r2(req - paid))} ج.م<br>📒 شكك ${fmt(m.debt)} • الربح: ${fmt(m.profit)} ج.م`; }
       // عميل الشكك
-      const needLed = m.debt > 0;
+      const needLed = (m.debt > 0 && !(short && !chosen)) || over > 0;
       $("f-led").classList.toggle("hidden", !needLed);
       if (needLed) {
         const opts = (linked ? [linked] : []).concat(exact.filter((l) => !linked || l[0] !== linked[0]))
           .concat(cands.filter((l) => l[0] !== (linked && linked[0]) && !exact.some((e) => e[0] === l[0]))).slice(0, 6);
-        $("f-led").innerHTML = `<div class="sect">الشكك على مين؟</div><div class="choices">` +
+        $("f-led").innerHTML = `<div class="sect">${over > 0 ? "يتخصم من دين مين؟" : "الشكك على مين؟"}</div><div class="choices">` +
           opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}${l[2] ? " «" + esc(l[2]) + "»" : ""}` +
             `<small>${l[4] > 0.005 ? "عليه " + fmt(l[4]) : l[4] < -0.005 ? "ليه " + fmt(-l[4]) : "حسابه خالص"}${l[3] ? " • مؤرشف" : ""}</small></button>`).join("") +
           ledNewBtn(name, ledPick, opts.length) + `</div>`;
@@ -1147,7 +1157,7 @@ function openPay(cid) {
     }
     res.className = "result " + cls; res.innerHTML = msg;
     $("f-ok").disabled = cls === "bad";
-    return { bill, req, paid, disc };
+    return { bill, req, paid, disc, short, overV, over, key, chosen };
   }
   $("f-bill").oninput = update;
   $("f-req").oninput = () => { reqTouched = true; update(); };
@@ -1156,24 +1166,31 @@ function openPay(cid) {
   setTimeout(() => $("f-paid").focus(), 250);
 
   $("f-ok").onclick = async () => {
-    const { bill, req, paid, disc } = update();
+    let { bill, req, paid, disc, short, overV, over, key, chosen } = update();
     if (!(bill > 0) || !(req > 0)) return;
+    if ((short || overV) && !chosen) {
+      const ans = await askShort(req, paid, `📒 شكك (يترحّل باسم ${name})`, "رجوع", overV > 0, `📒 تتخصم من الشكك اللي على ${name}`);
+      if (!ans) { $("f-paid").focus(); return; }
+      shortChoice = ans; shortKey = key;
+      ({ disc, over } = update());
+    }
     const accId = +$("f-acc").value;
     const acc = accounts().find((a) => a.id === accId);
     if (acc && bill > acc.bal + 0.004 &&
         !confirm(`رصيد غير كافٍ\n\nرصيد (${acc.name}) المسجل في البرنامج (${fmt(acc.bal)}) لا يكفي!\nلو رصيدك الحقيقي أكبر، استخدم «✏️ ضبط الرصيد» من الحساب، أو اختار حساب تاني.\n\nتكمل برضو؟`)) return;
     const m = payMath(bill, req, disc, paid);
-    if (m.debt > 0 && ledPick === null) { toast(LED_ASK, true); return; }
+    if ((m.debt > 0 || over > 0) && ledPick === null) { toast(LED_ASK, true); return; }
     const op = {
       id: uuid(), kind: "pay_bill", created_at: new Date().toISOString(),
       payload: { c_id: id, name, s_type: st, s_num: num, bill: r2(bill), required: r2(req), discount: r2(disc),
         paid: paid === null ? null : r2(paid), acc_id: accId, in_drawer: $("f-drawer").checked,
-        ...ledFields(m.debt > 0 ? ledPick : null, name), profit: m.profit, debt: m.debt },
+        ...ledFields(m.debt > 0 || over > 0 ? ledPick : null, name), profit: r2(m.profit - over), debt: m.debt },
     };
+    if (over > 0) op.payload.over_ledger = over;
     LS.set("last_acc", accId);
     S.outbox.push(op); LS.set("outbox", S.outbox);
     close();
-    toast(`✅ ${name}: فاتورة ${fmt(bill)} • ربح ${fmt(m.profit)}` + (m.debt ? ` • شكك ${fmt(m.debt)}` : ""));
+    toast(`✅ ${name}: فاتورة ${fmt(bill)} • ربح ${fmt(r2(m.profit - over))}` + (m.debt ? ` • شكك ${fmt(m.debt)}` : "") + (over ? ` • ${fmt(over)} من الشكك` : ""));
     $("q").value = "";
     render();
     refresh(true);
@@ -1189,10 +1206,12 @@ function ledPendRow(o) {
   const r = (type, kind2, amount, notes) => (+amount > 0.004 ? { at: o.created_at, date: o.kind === "ledger_tx" ? p.date || null : null, status: o.status, type, kind2, amount: r2(amount), notes } : null);
   if (o.kind === "ledger_tx") return r(p.type, p.kind2, p.amount, p.notes || "");
   if (!p.ledger_id && !p.ledger_new) return null;
-  if (o.kind === "pay_bill") return r("له", "debt", p.debt, `باقي فاتورة ${p.s_type || ""} ${p.s_num || ""}`.trim());   // تسديد خط بالشكك
+  if (o.kind === "pay_bill") return p.over_ledger > 0 ? r("عليه", "pay", p.over_ledger, `زيادة فاتورة ${p.s_type || ""} ${p.s_num || ""}`.trim())
+    : r("له", "debt", p.debt, `باقي فاتورة ${p.s_type || ""} ${p.s_num || ""}`.trim());   // تسديد خط بالشكك
   if (o.kind === "sale") return r("له", "debt", p.debt, "باقي فاتورة مخزن");
   if (o.kind === "service") return r("له", "debt", p.paid === null || p.paid === undefined ? 0 : (+p.price || 0) - p.paid, `🔧 ${p.name || "صيانة"}`);
-  if (o.kind === "account_op") return p.mode === "add" ? r("عليه", "pay", p.carry, `باقي إضافة رصيد ${accNameOf(p.acc_id)}`) : r("له", "debt", p.carry, `باقي ${accNameOf(p.acc_id)}`);
+  if (o.kind === "account_op") return p.mode === "add" ? r("عليه", "pay", p.carry, `باقي إضافة رصيد ${accNameOf(p.acc_id)}`)
+    : p.over_ledger > 0 ? r("عليه", "pay", p.over_ledger, `زيادة ${accNameOf(p.acc_id)}`) : r("له", "debt", p.carry, `باقي ${accNameOf(p.acc_id)}`);
   if (o.kind === "sale_return" && p.to_debt) return r("عليه", "pay", p.total, "↩ مرتجع");
   return null;
 }
@@ -1399,6 +1418,54 @@ function qwin(id, title, body, full) {
   return el;
 }
 function qclose(id) { if ($(id)) history.back(); }   // popstate بيشيل النافذة
+// ❓ «الزبون دفع أقل من المطلوب» — نفس رسالة الكمبيوتر بالظبط (خصم رصيد في كل الحسابات + دفع وتحصيل).
+// بترجع "ledger" (شكك) / "disc" (خصم يتسامح فيه) / null (إلغاء أو رجوع)
+// over = الحالة العكسية «الزبون دفع أكتر من المطلوب» ← "profit" (ربح) / "ledger" (تتخصم من الشكك اللي عليه) / null
+function askShort(req, paid, ledLabel, backLabel, over, overLedLabel) {
+  return new Promise((resolve) => {
+    let ans = null;
+    const el = over
+      ? qwin("qw-short", "الزبون دفع أكتر من المطلوب",
+        `<div class="qmsg"><i>?</i><div>المطلوب ${fmt(req)} ج.م والزبون دفع ${fmt(paid)}.\nالزيادة ${fmt(r2(paid - req))} ج.م — تتحسب إيه؟</div></div>` +
+        `<div class="qbtns"><button class="def" data-s="profit">💰 ربح (فكة / بقشيش)</button><button data-s="ledger">${esc(overLedLabel || "📒 تتخصم من الشكك اللي عليه")}</button><button data-s="">${esc(backLabel)}</button></div>`)
+      : qwin("qw-short", "الزبون دفع أقل من المطلوب",
+        `<div class="qmsg"><i>?</i><div>المطلوب ${fmt(req)} ج.م والزبون دفع ${fmt(paid)}.\nالناقص ${fmt(r2(req - paid))} ج.م — يتحسب إيه؟</div></div>` +
+        `<div class="qbtns"><button class="def" data-s="ledger">${esc(ledLabel)}</button><button data-s="disc">✂️ خصم (يتسامح فيه)</button><button data-s="">${esc(backLabel)}</button></div>`);
+    el._onclose = () => resolve(ans);
+    el.querySelectorAll("[data-s]").forEach((b) => b.onclick = () => { ans = b.dataset.s || null; qclose("qw-short"); });
+  });
+}
+// 💡 اقتراحات الأسماء (زي attach_name_completer + combined_names في الكمبيوتر): أسماء العملاء + أي اسم اتكتب قبل كده
+// في عملية حساب (snap.names — حتى لو مش في الدفتر) + أسماء وشهرة دفتر الشكك. كل كلمة مكتوبة لازم تبقى في الاسم (من غير ما الهمزات تفرق)
+function nameSugList() {
+  const sn = S.snap || {}, seen = new Set(), out = [];
+  const add = (n) => { const k = normAr(n); if (k && !seen.has(k)) { seen.add(k); out.push(String(n).trim()); } };
+  (sn.customers || []).forEach((c) => add(c[1]));
+  (sn.names || []).forEach(add);
+  (sn.ledger || []).forEach((l) => { add(l[1]); add(l[2]); });
+  return out;
+}
+function attachNameSug(inp) {
+  if (!inp) return;
+  const box = document.createElement("div"); box.className = "nsug hidden"; inp.after(box);
+  const hide = () => box.classList.add("hidden");
+  let picking = false;
+  inp.addEventListener("input", () => {
+    if (picking) return;
+    const toks = normAr(inp.value).split(" ").filter(Boolean);
+    if (!toks.length) { hide(); return; }
+    const full = toks.join(" ");
+    const hits = nameSugList().filter((n) => { const k = normAr(n); return k !== full && toks.every((t) => k.includes(t)); }).slice(0, 12);
+    if (!hits.length) { hide(); return; }
+    box.innerHTML = hits.map((n) => `<button type="button">${esc(n)}</button>`).join("");
+    box.querySelectorAll("button").forEach((b, i) => {
+      b.onpointerdown = (e) => e.preventDefault();          // الخانة ما تفقدش التركيز قبل الدوسة
+      b.onclick = () => { picking = true; inp.value = hits[i]; hide(); inp.dispatchEvent(new Event("input")); picking = false; };
+    });
+    box.classList.remove("hidden");
+  });
+  inp.addEventListener("blur", () => setTimeout(hide, 200));
+}
 const fmtM = (v) => { v = r2(v); return Number.isInteger(v) ? v.toLocaleString("en-US") : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
 const isDisc = (n) => (n || "").trim().replace(/^🏷/, "").trim().startsWith("خصم");   // نفس is_discount
 // نفس normalize_date: YYYY-MM-DD أو YYYY-MM-DD HH:MM (يقبل / و . والأرقام العربي)
@@ -1589,7 +1656,7 @@ function openAccount(aid) {
   const info = acc.info || {}, rule = info.rule, credit = !!info.credit, bm = !!info.bm, cashAcc = !!info.cash;
   const host = $("sheet-host");
   const close = () => { host.innerHTML = ""; };
-  let mode = "deduct", shortChoice = "ledger", ledPick = null, toId = null, rev = null;
+  let mode = "deduct", shortChoice = null, shortKey = "", ledPick = null, toId = null, rev = null;   // shortChoice من رسالة «الزبون دفع أقل»
   const others = accounts().filter((a) => a.id !== aid);
   const lim0 = +((((S.snap && S.snap.shop) || {}).credit_limits || {})[String(aid)] || 0);
   const NET = 0.7;
@@ -1621,13 +1688,13 @@ function openAccount(aid) {
       <div class="destg">${others.map((a) => `<button data-to="${a.id}">${esc(a.name)}</button>`).join("")}</div>
     </div>
     <div class="result" id="x-res" style="white-space:pre-line"></div>
-    <div id="x-short" class="hidden"></div>
     <div id="x-led" class="hidden"></div>
     ${credit ? `<div class="cbox"><div class="r2"><div><small>💳 الحد (الليميت)</small><input id="c-lim" inputmode="decimal" placeholder="اكتب الحد" value="${lim0 ? lim0 : ""}"></div><div><small>المسحوب</small><input id="c-drawn" readonly></div><div><small>الباقي</small><input id="c-rem" readonly></div></div><div id="c-txt" class="feeline"></div></div>`
       : `<div class="rbox" id="rbox"><div><input id="r-tot" inputmode="decimal" placeholder="إجمالي الفلوس..."><div class="rout" id="r-tot-o"></div></div><div><input id="r-net" inputmode="decimal" placeholder="الرصيد الصافي..."><div class="rout" id="r-net-o"></div></div></div>`}
     <div class="actions"><button class="btn cancel" id="f-cancel">إلغاء</button><button class="btn green" id="f-ok">✔ تنفيذ</button></div></div>`;
   $("sh-bg").onclick = close; $("f-cancel").onclick = close;
   setTimeout(() => wireAccTools(aid), 0);
+  attachNameSug($("d-name")); attachNameSug($("a-name"));
   const v = (id) => { const e = $(id); if (!e || !e.value.trim()) return null; const x = toNum(e.value); return x === null ? NaN : x; };
   const ph = (id, txt) => { const e = $(id); if (e) e.placeholder = txt; };
   const formula = (D) => D > 0 ? (rule ? customerPrice(rule, D) : D) : null;
@@ -1667,21 +1734,37 @@ function openAccount(aid) {
       let X = 0;
       const eff0 = P;
       const shortV = R !== null && R < eff0 - 0.004 ? r2(eff0 - R) : 0;
-      if (shortV && shortChoice === "disc") X = shortV;
+      const overV = R !== null && R > eff0 + 0.004 ? r2(R - eff0) : 0;     // الزبون دفع أكتر
+      // الناقص: شكك ولا خصم ← رسالة «الزبون دفع أقل من المطلوب» وقت التنفيذ (زي الكمبيوتر في كل الحسابات)
+      // الزيادة: ربح ولا تتخصم من الشكك ← رسالة «الزبون دفع أكتر من المطلوب»
+      const sKey = shortV || overV ? `${eff0}|${R}` : "";
+      const chosen = (shortV || overV) && shortKey === sKey ? shortChoice : null;
+      if (shortV && !chosen) {
+        const L0 = [`المطلوب: ${fmt(eff0)}   |   وصلك: ${fmt(R)}   |   الناقص: ${fmt(shortV)} ج.م`, "❓ عند التنفيذ هتختار: الناقص شكك ولا خصم؟"];
+        if (D > acc.bal + 0.004) L0.push(`❌ الرصيد (${fmt(acc.bal)}) لا يكفي.`);
+        return { D, P, X: 0, R, paid: R, carry: 0, profit: r2(R - D), name, shortV, sKey, ask: 1, delta: -D, msg: L0.join("\n"), warn: 1 };
+      }
+      if (shortV && chosen === "disc") X = shortV;
       const eff = r2(P - X);
       let paid, carry;
       if (R === null) { if (name || ledPick) { paid = 0; carry = eff; } else { paid = eff; carry = 0; } }   // زي _settle: فاضي + اسم = كله شكك
-      else { paid = R; carry = (name || ledPick || (shortV && shortChoice === "ledger")) && R < eff - 0.004 ? r2(eff - R) : 0; }
-      const profit = r2(paid + carry - D);
+      else { paid = R; carry = (name || ledPick || (shortV && chosen === "ledger")) && R < eff - 0.004 ? r2(eff - R) : 0; }
+      const over = overV && chosen === "ledger" ? overV : 0;               // الزيادة سداد شكك مش ربح
+      const profit = over ? r2(eff - D) : r2(paid + carry - D);
       const L = [];
-      if (shortV && shortChoice !== "disc" && false) {}
       L.push(`المطلوب: ${fmt(eff)}   |   وصلك: ${fmt(paid)}   |   الربح: ${fmt(profit)} ج.م` + (X > 0 ? `  (بعد خصم ${fmt(X)})` : ""));
-      if (carry > 0) L.push(`📒 هيترحّل ${fmt(carry)} ج.م للشكك باسم (${name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : "اختار تحت")}).`);
+      if (overV && !chosen) {
+        L.push(`❓ الزبون دفع ${fmt(overV)} ج.م زيادة — عند التنفيذ هتختار: ربح ولا تتخصم من الشكك؟`);
+        if (D > acc.bal + 0.004) L.push(`❌ الرصيد (${fmt(acc.bal)}) لا يكفي.`);
+        return { D, P, X, R, paid, carry: 0, profit, name, shortV, overV, sKey, ask: 1, delta: -D, msg: L.join("\n"), warn: 1 };
+      }
+      if (over) L.push(`📒 الزيادة ${fmt(over)} ج.م هتتخصم من الشكك اللي على (${name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : "اختار تحت")}).`);
+      else if (carry > 0) L.push(`📒 هيترحّل ${fmt(carry)} ج.م للشكك باسم (${name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : "اختار تحت")}).`);
       else if (paid < eff - 0.004) L.push(`⚠️ الناقص ${fmt(r2(eff - paid))} ج.م مفيش اسم فمش هيترحّل (بيتحسب خسارة).`);
       else L.push("💵 الزبون دفع كاش — مفيش ترحيل للشكك.");
       if (profit < 0) L.push("⚠️ العملية دي خسارة.");
       if (D > acc.bal + 0.004) L.push(`❌ الرصيد (${fmt(acc.bal)}) لا يكفي.`);
-      return { D, P, X, R, paid, carry, profit, name, shortV, delta: -D, msg: L.join("\n"), warn: carry > 0 || profit < 0 };
+      return { D, P, X, R, paid, carry, over, profit, name, shortV, overV, delta: -D, msg: L.join("\n"), warn: carry > 0 || over > 0 || profit < 0 };
     }
     if (mode === "add") {
       const A = v("a-amt"), W0 = v("a-del");
@@ -1731,20 +1814,12 @@ function openAccount(aid) {
       drT("d-dr", "💵 الفلوس دخلت الدرج", "🚶 الفلوس اتقبضت برا المحل (مش هتدخل الدرج)");
     }
     if (mode === "add") drT("a-dr", "💵 الكاش اللي اديته طلع من الدرج", "🚶 الكاش ما طلعش من الدرج");
-    // الناقص: شكك ولا خصم (زي رسالة «الزبون دفع أقل من المطلوب»)
-    $("x-short").classList.toggle("hidden", !(mode === "deduct" && c.shortV));
-    if (mode === "deduct" && c.shortV) {
-      $("x-short").innerHTML = `<div class="sect">المطلوب ${fmt(c.P)} ج.م والزبون دفع ${fmt(c.R)}. الناقص ${fmt(c.shortV)} ج.م — يتحسب إيه؟</div><div class="choices">
-        <button class="choice ${shortChoice === "ledger" ? "on" : ""}" data-c="ledger">📒 شكك (يترحّل لدفتر الشكك)</button>
-        <button class="choice ${shortChoice === "disc" ? "on" : ""}" data-c="disc">✂️ خصم (يتسامح فيه)</button></div>`;
-      $("x-short").querySelectorAll(".choice").forEach((b) => b.onclick = () => { shortChoice = b.dataset.c; upd(); });
-    }
-    const needLed = (mode === "deduct" && (c.carry > 0 || (c.shortV && shortChoice === "ledger"))) || (mode === "add" && c.rawCarry > 0.004);
+    const needLed = (mode === "deduct" && !c.ask && (c.carry > 0 || c.over > 0)) || (mode === "add" && c.rawCarry > 0.004);
     $("x-led").classList.toggle("hidden", !needLed);
     if (needLed) {
       ledPick = ledAuto(c.name || "", ledPick);
       const opts = ledgerChoices(c.name || "", typeof ledPick === "number" ? ledPick : null);
-      $("x-led").innerHTML = `<div class="sect">${mode === "add" ? "الفلوس دي ليه — مين؟" : "الشكك على مين؟"}</div><div class="choices">` +
+      $("x-led").innerHTML = `<div class="sect">${mode === "add" ? "الفلوس دي ليه — مين؟" : c.over > 0 ? "يتخصم من دين مين؟" : "الشكك على مين؟"}</div><div class="choices">` +
         (opts.length ? opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}${l[2] ? " «" + esc(l[2]) + "»" : ""}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("")
           : (c.name || "" ? "" : `<div class="result">اكتب اسم الزبون فوق عشان أدوّر عليه في الدفتر</div>`)) +
         ledNewBtn(c.name || "", ledPick, opts.length) + `</div>`;
@@ -1782,9 +1857,16 @@ function openAccount(aid) {
   host.querySelectorAll("[data-to]").forEach((b) => b.onclick = () => { toId = +b.dataset.to; host.querySelectorAll("[data-to]").forEach((x) => x.classList.toggle("on", x === b)); upd(); });
   upd();
   setTimeout(() => (bm ? $("d-amt") : $("d-ded")).focus(), 250);
-  $("f-ok").onclick = () => {
-    const c = upd();
+  $("f-ok").onclick = async () => {
+    let c = upd();
     if (c.bad) return;
+    if (mode === "deduct" && c.ask) {           // الزبون دفع أقل ← نفس رسالة الكمبيوتر: شكك / خصم (يتسامح فيه) / إلغاء — ولو دفع أكتر: ربح / تتخصم من الشكك / إلغاء
+      const ans = await askShort(c.P, c.R, "📒 شكك (يترحّل لدفتر الشكك)", "إلغاء", c.overV > 0);
+      if (!ans) return;
+      shortChoice = ans; shortKey = c.sKey;
+      c = upd();
+      if (c.bad) return;
+    }
     let payload;
     if (mode === "deduct" && c.pers) {
       if (c.D > acc.bal + 0.004 && !confirm(`رصيد غير كافٍ\n\nرصيد (${acc.name}) هو ${fmt(acc.bal)} ج.م فقط. تكمل برضو؟`)) return;
@@ -1792,9 +1874,11 @@ function openAccount(aid) {
     } else if (mode === "deduct") {
       if (c.D > acc.bal + 0.004 && !confirm(`رصيد غير كافٍ\n\nرصيد (${acc.name}) هو ${fmt(acc.bal)} ج.م فقط. تكمل برضو؟`)) return;
       if (c.carry > 0 && !c.name && !ledPick) { toast("⚠️ اكتب اسم الزبون أو اختاره من الدفتر عشان يترحّل الناقص", true); return; }
-      if (c.carry > 0 && ledPick === null) { toast(LED_ASK, true); return; }
+      if (c.over > 0 && !c.name && !ledPick) { toast("⚠️ اكتب اسم الزبون أو اختاره من الدفتر عشان الزيادة تتخصم من الشكك", true); return; }
+      if ((c.carry > 0 || c.over > 0) && ledPick === null) { toast(LED_ASK, true); return; }
       payload = { mode, acc_id: aid, deduct: r2(c.D), required: r2(c.P), discount: r2(c.X), paid: r2(c.paid), carry: c.carry, profit: c.profit,
-        name: c.name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : ""), ...ledFields(c.carry ? ledPick : null, c.name), in_drawer: $("d-dr").checked };
+        name: c.name || (ledPick && ledgerById(ledPick) ? ledgerById(ledPick)[1] : ""), ...ledFields(c.carry || c.over ? ledPick : null, c.name), in_drawer: $("d-dr").checked };
+      if (c.over > 0) payload.over_ledger = c.over;
     } else if (mode === "add") {
       if (c.carry > 0 && ledPick === null) { toast(LED_ASK, true); return; }
       if (c.rawCarry > 0.004 && !c.name && !ledPick && !confirm(`من غير اسم\n\nالمتبقي له ${fmt(c.rawCarry)} ج.م لكن مفيش اسم، فمش هينفع يترحّل للشكك.\nتسجّل الإضافة كده؟`)) return;
