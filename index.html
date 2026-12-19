@@ -217,6 +217,11 @@
   .row3 { display: flex; gap: 8px; margin-bottom: 4px; } .midin { flex: 1; min-width: 0; text-align: center; font-size: 16px; font-weight: 800; padding: 11px 4px; border: 1px solid #CFD8DC; border-radius: 8px; background: #fff; }
   .midin.green { background: #C8E6C9; } .midin.red { background: #FFCDD2; color: #B71C1C; }
   .midin.green::placeholder { color: rgba(27,94,32,.55); } .midin.red::placeholder { color: rgba(183,28,28,.45); }
+  /* اسم الخانة مرة واحدة: فاضية = كبير باهت في النص، فيها رقم = صغير باهت ثابت على الجنب (زي الكمبيوتر _side_tag) */
+  .tagw { position: relative; flex: 1; min-width: 0; display: flex; } .tagw .midin { width: 100%; }
+  .ftag { display: none; position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font-size: 10.5px; font-weight: 600; color: rgba(84,110,122,.6); pointer-events: none; }
+  .ftag.g { color: rgba(27,94,32,.55); } .ftag.r { color: rgba(183,28,28,.5); }
+  .tagw.has .ftag { display: block; } .tagw.has .midin { padding-right: 34px; padding-left: 4px; }
   .feeline { color: #78909C; font-size: 12px; margin: -4px 2px 8px; font-weight: 700; }
   .pchk { display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 800; color: #4E342E; padding: 8px; background: #EFEBE9; border: 1px solid #BCAAA4; border-radius: 6px; margin-bottom: 9px; }
   .pchk input { width: 20px; height: 20px; margin: 0; }
@@ -1671,7 +1676,7 @@ function openAccount(aid) {
         : `<input class="bigin" id="d-ded" inputmode="decimal" placeholder="المبلغ اللي هيتخصم من البرنامج">`}
       ${credit ? `<label class="pchk"><input type="checkbox" id="d-pers"> 🏠 حاجة شخصية ليا (مش لزبون)</label>` : ""}
       <input class="bigin small" id="d-name" placeholder="اسم الزبون (اختياري)" autocomplete="off">
-      <div class="row3"><input class="midin" id="d-paid" inputmode="decimal" placeholder="واصل"><input class="midin green" id="d-comm" inputmode="decimal" placeholder="العمولة"><input class="midin red" id="d-exp" inputmode="decimal" placeholder="المفروض"></div>
+      <div class="row3"><div class="tagw"><input class="midin" id="d-paid" inputmode="decimal" placeholder="واصل"><span class="ftag">واصل</span></div><div class="tagw"><input class="midin green" id="d-comm" inputmode="decimal" placeholder="العمولة"><span class="ftag g">العمولة</span></div><div class="tagw"><input class="midin red" id="d-exp" inputmode="decimal" placeholder="المفروض"><span class="ftag r">المفروض</span></div></div>
       ${dchk("d-dr", "💵 الفلوس دخلت الدرج")}
     </div>
     <div id="pg-add" class="hidden">
@@ -1809,6 +1814,7 @@ function openAccount(aid) {
     res.className = "result " + (c.bad && c.msg.startsWith("⚠️") ? "bad" : c.warn ? "warn" : c.msg ? "ok" : "");
     res.textContent = c.msg;
     if (mode === "deduct") {
+      ["d-paid", "d-comm", "d-exp"].forEach((k) => $(k).parentNode.classList.toggle("has", !!$(k).value.trim()));   // الكلمة الصغيرة على الجنب
       $("d-name").placeholder = pers() ? "البيان (مثلاً: طلب أمازون)" : "اسم الزبون (اختياري)";
       ["d-paid", "d-comm", "d-exp"].forEach((k) => $(k).disabled = pers());
       $("d-dr").parentNode.classList.toggle("hidden", pers());
