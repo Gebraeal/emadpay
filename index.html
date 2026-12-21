@@ -938,6 +938,20 @@ function todayStats() {
   }
   return { profit: r2(profit), count, total: r2(total), tithe: +td.tithe || 0, svcN, svcA: r2(svcA) };
 }
+// 21 ديسمبر (عماد): المديونية اللي عليّا تحت «إجمالي الأرصدة» = مجموع أرصدة الشكك اللي بالسالب (نفس shokok_i_owe / debt_text في الكمبيوتر)
+function iOweList() {      // [الاسم، المبلغ موجب، مؤرشف] الأكبر الأول (نفس shokok_i_owe_list)
+  return ledgerView().map((l) => [l[1], -ledgerBal(l[0]), l[3] ? 1 : 0]).filter((r) => r[1] > 0.005)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+function iOwe() { return r2(iOweList().reduce((x, r) => x + r[1], 0)); }
+// دوسة على «إجمالي الأرصدة» ← أسماء اللي ليهم فلوس عندي والمجموع (نفس open_debt_list في الكمبيوتر)
+function openDebtList() {
+  const rows = iOweList(), total = iOwe();
+  simpleSheet(`<div class="who" style="color:#6A1B9A">${debtText(total)}${rows.length ? `  •  ${rows.length} عميل` : ""}<small>الناس اللي ليهم فلوس عندك في دفتر الشكك (رصيدهم بالسالب) — الأكبر الأول</small></div>
+    ${rows.length ? `<div class="hist" style="margin-top:10px">${rows.map(([n, a, ar]) => `<div><span class="n" style="color:#37474F;font-weight:800">${esc(n)}${ar ? "  (أرشيف)" : ""}</span><span class="a" style="color:#C62828">${fmt(a)} ج.م</span></div>`).join("")}</div>` : ""}
+    <div class="actions"><button class="btn green" id="f-cancel" style="flex:1">تمام</button></div>`);
+}
+function debtText(t) { return t >= 0.5 ? `مديونية عليّا: ${fmt(Math.round(t))} ج.م` : "مفيش مديونية عليّا"; }
 function renderHome() {
   const nRev = S.ops.filter((o) => o.status === "review").length;
   const nPend = pendingOps().length + nRev;
@@ -952,13 +966,15 @@ function renderHome() {
   const t = todayStats();
   const scr = $("c-scr") ? $("c-scr").value : "";
   $("cards").innerHTML = `
-    <div class="scard" style="background:#6A1B9A" id="c-bal"><div class="h">إجمالي الأرصدة</div><div class="v">${fmt(bal)} ج.م</div></div>
+    <div class="scard" style="background:#6A1B9A" id="c-bal"><div class="h">إجمالي الأرصدة</div><div class="v">${fmt(bal)} ج.م</div>
+      <div class="sub" style="color:#FFCDD2">${debtText(iOwe())}</div></div>
     <div class="scard" style="background:#AD1457" id="c-rep"><div class="h">📊 تقرير اليوم</div><div class="v">ربح ${fmt(t.profit)} ج.م</div>
       <div class="sub" style="color:#F8BBD0">مدفوعات ${fmt(Math.round(t.total))} • ${t.count} عملية • عشور ${fmt(Math.round(t.tithe))}</div></div>
     <div class="scard" style="background:#1565C0"><div class="h">📱 سكرينات — اكتب الموديل</div><input id="c-scr" type="search" placeholder="🔎 a12 / A15" autocomplete="off" enterkeyhint="search"></div>
     <div class="scard" style="background:#00838F" id="c-svc"><div class="h">🔧 صيانة / خدمة</div><div class="v" style="font-size:18px">➕ سجّل صيانة</div>
       <div class="sub" style="color:#B2EBF2">${t.svcN ? `صيانة النهارده: ${t.svcN} • ${fmt(Math.round(t.svcA))} ج.م` : "دوس واكتب المبلغ"}</div></div>`;
   $("c-scr").value = scr;
+  $("c-bal").onclick = openDebtList;
   $("c-rep").onclick = openDayReport;
   $("c-svc").onclick = openService;
   $("c-scr").onkeydown = (e) => { if (e.key === "Enter" && $("c-scr").value.trim()) { const v = $("c-scr").value.trim(); S.scrQ = v; go("shop", "screens"); } };
