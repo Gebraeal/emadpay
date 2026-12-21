@@ -1,5 +1,5 @@
 // عماد باي — دايماً أحدث نسخة من النت (من غير كاش المتصفح ولا كاش GitHub القديم)، والنسخة المحفوظة لو مفيش نت
-const CACHE = "emadpay-v34";
+const CACHE = "emadpay-v35";
 const FILES = ["./", "index.html", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

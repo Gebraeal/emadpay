@@ -3870,7 +3870,9 @@ $("login-form").onsubmit = async (e) => {
 $("lock-go").onclick = bioUnlock;
 $("lock-pw").onclick = () => { LS.del("bio"); api.logout(); showLogin(); };
 $("b-refresh").onclick = () => { $("b-refresh").textContent = "…"; refresh().then(() => $("b-refresh").textContent = "⟳"); };
-$("q").oninput = () => { S.lineLimit = 60; renderLines(); };
+// زي الكمبيوتر (SEARCH_DELAY_MS): الجدول بيتحدّث بعد ما يبطّل كتابة بربع ثانية، مش مع كل حرف
+let qTimer = null;
+$("q").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.lineLimit = 60; renderLines(); }, 250); };
 $("q2").oninput = () => (S.tab === "ledger" ? renderLedger() : renderShop());
 $("s-mode").onchange = () => { $("q").value = ""; renderHome(); $("q").focus(); };
 $("s-sort").onchange = () => renderLines();
