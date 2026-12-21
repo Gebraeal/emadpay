@@ -970,6 +970,43 @@ function renderHome() {
   renderLines();
 }
 
+// 21 ديسمبر (عماد: «لما أدوّر على اسم: الإنترنت الأول وبعده الأرضي») — نفس get_customers في الكمبيوتر: صفوف العميل الواحد
+// بتتجمّع (نفس الاسم، أو نفس رقم الخدمة لو الاسم مكتوب مختلف في الخطين — service_group_key)، والمجموعات بتترتب بالاختيار،
+// وجوه المجموعة: 📶 إنترنت الأول وبعده ☎️ الأرضي وبعده الباقي.
+const SVC_ORDER = { "باقة إنترنت WE": 0, "فاتورة أرضي": 1 };
+function svcGroups(rows) {
+  const parent = new Map();
+  const find = (k) => { while ((parent.get(k) ?? k) !== k) k = parent.get(k); return k; };
+  for (const r of rows) {
+    const num = String(r[3] ?? "").trim(), a = find("n:" + normAr(r[1])), b = find("#:" + num);
+    if (num && a !== b) parent.set(b, a);
+  }
+  const g = new Map();
+  for (const r of rows) { const k = find("n:" + normAr(r[1])); if (!g.has(k)) g.set(k, []); g.get(k).push(r); }
+  return [...g.values()];
+}
+function svcOrder(rows, sort) {
+  const key = (g) => {
+    const newest = Math.max(...g.map((r) => r[0]));
+    if (sort === "alpha") return [normAr(g[0][1]), -newest];
+    if (sort === "number") return [g.map((r) => String(r[3] || "")).sort()[0], -newest];
+    if (sort === "paid") return [-Math.max(...g.map((r) => r[6] || 0)), -newest];
+    return [-newest];
+  };
+  const cmp = (x, y) => { for (let i = 0; i < x.length; i++) { if (x[i] === y[i]) continue;
+    return typeof x[i] === "string" ? x[i].localeCompare(y[i], "ar") : x[i] - y[i]; } return 0; };
+  const gs = svcGroups(rows).map((g) => [key(g), g]).sort((a, b) => cmp(a[0], b[0]));
+  // جوه المجموعة: كل اسم (إنترنت ← أرضي) مع بعض؛ والأسامي: اللي فيه إنترنت الأول، وبعدين الأحدث (sort_in_group)
+  const inG = (g) => {
+    const rank = new Map();
+    for (const r of g) { const k = normAr(r[1]), o = SVC_ORDER[r[2]] ?? 2, x = rank.get(k) || [9, -Infinity];
+      rank.set(k, [Math.min(x[0], o), Math.max(x[1], r[0])]); }
+    const so = (r) => SVC_ORDER[r[2]] ?? 2;
+    return g.slice().sort((a, b) => { const ka = normAr(a[1]), kb = normAr(b[1]), A = rank.get(ka), B = rank.get(kb);
+      return A[0] - B[0] || B[1] - A[1] || (ka < kb ? -1 : ka > kb ? 1 : 0) || so(a) - so(b) || b[0] - a[0]; });
+  };
+  return [].concat(...gs.map(([, g]) => inG(g)));
+}
 function renderLines() {
   const host = $("p-lines");
   const cust = (S.snap && S.snap.customers) || [];
@@ -984,9 +1021,7 @@ function renderLines() {
       rows = rows.filter((c) => String(c[3]).endsWith(qd) || (mode !== "digits" && String(c[3]).includes(qd)));
     else { const tk = normAr(q).split(" "); rows = rows.filter((c) => tk.every((t) => normAr(c[1]).includes(t))); }
   }
-  const by = { new: (a, b) => b[0] - a[0], alpha: (a, b) => normAr(a[1]).localeCompare(normAr(b[1]), "ar") || a[0] - b[0],
-    number: (a, b) => String(a[3]).localeCompare(String(b[3])), paid: (a, b) => (b[6] || 0) - (a[6] || 0) || b[0] - a[0] };
-  rows.sort(by[sort] || by.new);
+  rows = svcOrder(rows, sort);
   const lim = S.lineLimit || 60, shown = rows.slice(0, lim);
   const newLocal = pendingOps().filter((o) => o.kind === "add_customer");
   const TYP = (st) => st === "فاتورة أرضي" ? "☎️ أرضي" : st === "باقة إنترنت WE" ? "📶 إنترنت WE" : st === "شحن رصيد" ? "📱 رصيد" : esc(st);
