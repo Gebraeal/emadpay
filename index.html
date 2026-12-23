@@ -508,7 +508,7 @@
     </div>
     <div class="srow">
       <select id="s-mode"><option value="name">🔤 بحث بالاسم</option><option value="digits">🔢 بحث بآخر الأرقام</option></select>
-      <select id="s-sort"><option value="new">🕒 الأحدث إضافة</option><option value="alpha">🔤 أبجدي (أ - ي)</option><option value="number">🔢 حسب رقم الخدمة</option><option value="paid">💳 الأحدث دفعاً</option></select>
+      <select id="s-sort"><option value="paid">💳 الأحدث دفعاً</option><option value="new">🕒 الأحدث إضافة</option><option value="alpha">🔤 أبجدي (أ - ي)</option><option value="number">🔢 حسب رقم الخدمة</option></select>
     </div>
     <input id="q" class="searchbox" type="search" autocomplete="off">
     <div id="p-lines"></div>
@@ -722,7 +722,18 @@ async function flushOutbox() {
   }
   S.outbox = left; LS.set("outbox", left);
 }
-async function refresh(quiet) {
+// 23 ديسمبر (عماد: «التطبيق وهو بيفتح بيربش كأنه بيقفل ويفتح كذا مرة»): مع الفتح كان بيحصل كذا تحديث ورا بعض وكل واحد
+// بيرسم الشاشة كلها من الأول. دلوقتي: تحديث واحد في المرة، والشاشة بتترسم بس لو فيه حاجة اتغيّرت فعلاً.
+let refreshing = null, refreshAgain = false;
+function refresh(quiet) {
+  if (refreshing) { refreshAgain = true; return refreshing; }
+  refreshing = (async () => {
+    try { do { refreshAgain = false; await refreshOnce(quiet); } while (refreshAgain && api.sess); }
+    finally { refreshing = null; }
+  })();
+  return refreshing;
+}
+async function refreshOnce(quiet) {
   try {
     await flushOutbox();
     // بننزّل الأجزاء اللي اتغيّرت بس (أسرع وأوفر في النت)
@@ -737,7 +748,7 @@ async function refresh(quiet) {
         for (const r of rows || []) { snap[r.key] = r.data; seen[r.key] = r.updated_at; }
         let upd = ""; for (const h of heads) if (h.updated_at > upd) upd = h.updated_at;
         snap._updated = (snap.meta && snap.meta.pushed_at) || upd;
-        S.snap = snap; LS.set("snap", snap); LS.set("snapupd", seen);
+        S.snap = snap; S.snapVer = (S.snapVer || 0) + 1; LS.set("snap", snap); LS.set("snapupd", seen);
       }
     }
     const since = new Date(Date.now() - 3 * 86400000).toISOString();
@@ -749,8 +760,13 @@ async function refresh(quiet) {
     if (e instanceof AuthErr) { showLogin("الجلسة خلصت — ادخل تاني"); return; }
     if (!quiet) toast("⚠️ " + e.message, true);
   }
+  const sig = [S.snapVer || 0, S.online, localDay(), JSON.stringify(S.ops), S.outbox.map((o) => o.id)].join("|");
+  if (quiet && sig === S.drawnSig) { renderSync(); return; }      // مفيش جديد ← «آخر تحديث» بس
+  S.drawnSig = sig;
   renderKeep();
 }
+// يكتب الـ HTML بس لو اتغيّر (true = اتكتب ومحتاج الزراير تتربط)
+function setHTML(el, html) { if (el._html === html) return false; el._html = html; el.innerHTML = html; return true; }
 // 17 ديسمبر (عماد: «كل ما أجي أسجل المصروف بيخرج من الخانة»): التحديث اللي بيحصل لوحده كل شوية كان بيرسم الشاشة من جديد
 // فالخانة اللي بتكتب فيها تتقفل والكيبورد ينزل واللي كتبته يتمسح. دلوقتي: وإنت بتكتب ← التحديث يستنى،
 // ولو سبت الخانة واللي كتبته لسه ما اتسجلش ← بيرجع زي ما هو بعد التحديث.
@@ -862,7 +878,34 @@ function accounts() {
   }
   return accs.map(([id, name, bal, info]) => ({ id, name, bal: r2(bal - (used[id] || 0)), held: used[id] || 0, info: info || {} }));
 }
-function ledgerById(id) { return ((S.snap && S.snap.ledger) || []).find((l) => l[0] === id); }
+function ledgerById(id) { return id < 0 ? newLedRow(id) : ((S.snap && S.snap.ledger) || []).find((l) => l[0] === id); }
+// 23 ديسمبر (عماد: «سجلت على حد جديد في الشكك، والعملية اللي وراها الاسم مش بيظهر في الاقتراحات واتسجل اسمين منفصلين»):
+// العميل الجديد اللي لسه الكمبيوتر ما ضافهوش بياخد رقم مؤقت بالسالب (ثابت طول ما التطبيق مفتوح) وبيبان زي أي عميل:
+// في الاقتراحات و«الشكك على مين؟» وسطر واحد في الدفتر برصيد كل عملياته. اللي بيتبعت للكمبيوتر الاسم مش الرقم المؤقت (ledFields).
+const NEW_LED = [];
+function newLedId(name) {
+  const k = normAr(name); let i = NEW_LED.findIndex((x) => x.k === k);
+  if (i < 0) i = NEW_LED.push({ k, name: String(name).trim() }) - 1;
+  return -(i + 1);
+}
+function newLedRow(id) { const x = NEW_LED[-id - 1]; return x ? [id, x.name, "", 0, 0, "", "", 0, 0] : undefined; }
+function newLedName(o) {      // اسم العميل الجديد اللي العملية دي هتضيفه في الدفتر (أو "")
+  const p = o.payload || {};
+  if (o.kind === "ledger_customer_add") return (p.name || "").trim();
+  if (p.ledger_id) return "";
+  if (o.kind === "ledger_tx") return (p.new_name || p.name || "").trim();
+  return p.ledger_new && ledPendRow(o) ? String(p.ledger_new).trim() : "";
+}
+function pendNewLed() {
+  const real = new Set(); for (const l of ledgerView()) { real.add(normAr(l[1])); if (l[2]) real.add(normAr(l[2])); }
+  const out = new Map();
+  for (const o of pendingOps().slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
+    const n = newLedName(o), k = normAr(n);
+    if (k && !real.has(k) && !out.has(k)) { const r = newLedRow(newLedId(n)); r[4] = ledgerBal(r[0]); out.set(k, r); }
+  }
+  return [...out.values()];
+}
+const ledgerAll = () => ledgerView().concat(pendNewLed());
 
 // ======================= الشاشات =======================
 const views = ["v-setup", "v-login", "v-lock", "v-app"];
@@ -888,13 +931,16 @@ function ago(iso) {
   return `من ${Math.round(h / 24)} يوم`;
 }
 
-function render() {
+function renderSync() {
   const sy = $("sync");
   const upd = S.snap && S.snap._updated;
   const stale = upd && (Date.now() - new Date(upd).getTime()) > STALE_MIN * 60000;
   sy.className = "sync" + (stale || !S.online ? " stale" : "");
   sy.textContent = !S.snap ? "مستني البرنامج يرفع البيانات…" :
     (S.online ? "" : "⚠️ مفيش نت • ") + `آخر تحديث ${ago(upd)}` + (stale ? " — الكمبيوتر مقفول؟" : "");
+}
+function render() {
+  renderSync();
   const home = S.tab === "home";
   $("home").classList.toggle("hidden", !home);
   $("screen").classList.toggle("hidden", home);
@@ -903,7 +949,9 @@ function render() {
     // أول ما التطبيق يفتح: الشاشة تطلع لفوق والحسابات تبقى أول حاجة قدامك (الزراير والكروت فوق، تنزل لهم بسحبة)
     if (!S.didScroll && S.snap && $("v-app") && !$("v-app").classList.contains("hidden")) {
       S.didScroll = true;
-      requestAnimationFrame(() => requestAnimationFrame(() => { const h = document.querySelector(".acchead"); if (h) window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 6); }));
+// قبل أول رسمة (مش بعدها بلحظة) عشان الشاشة ما تنطّش قدام العين
+      const h = document.querySelector(".acchead"); if (h) window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 6);
+      history.scrollRestoration = "auto";
     }
     return;
   }
@@ -940,7 +988,7 @@ function todayStats() {
 }
 // 21 ديسمبر (عماد): المديونية اللي عليّا تحت «إجمالي الأرصدة» = مجموع أرصدة الشكك اللي بالسالب (نفس shokok_i_owe / debt_text في الكمبيوتر)
 function iOweList() {      // [الاسم، المبلغ موجب، مؤرشف] الأكبر الأول (نفس shokok_i_owe_list)
-  return ledgerView().map((l) => [l[1], -ledgerBal(l[0]), l[3] ? 1 : 0]).filter((r) => r[1] > 0.005)
+  return ledgerAll().map((l) => [l[1], -ledgerBal(l[0]), l[3] ? 1 : 0]).filter((r) => r[1] > 0.005)
     .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 }
 function iOwe() { return r2(iOweList().reduce((x, r) => x + r[1], 0)); }
@@ -958,30 +1006,30 @@ function renderHome() {
   // 18 ديسمبر: عملية واقفة (محتاجة قرار على الكمبيوتر) ما كانتش بتبان غير كرقم صغير — دلوقتي شريط أحمر فوق
   $("revbar").classList.toggle("hidden", !nRev);
   if (nRev) { $("revbar").innerHTML = `⚠️ فيه ${nRev} عملية من الموبايل واقفة ومش متسجلة — دوس هنا تشوفها<br><small style="font-weight:700">على الكمبيوتر: ⚙ ← 📱 تطبيق الموبايل ← اختارها ← نفّذ</small>`; $("revbar").onclick = () => go("ops"); }
-  $("hbtns").innerHTML = HB.map(([t, cls], i) => `<button class="hb ${cls}" data-h="${i}">${t}${t.includes("عمليات الموبايل") && nPend ? `<span class="badge">${nPend}</span>` : ""}</button>`).join("");
-  $("hbtns").querySelectorAll(".hb").forEach((b) => b.onclick = HB[+b.dataset.h][3]);
+  if (setHTML($("hbtns"), HB.map(([t, cls], i) => `<button class="hb ${cls}" data-h="${i}">${t}${t.includes("عمليات الموبايل") && nPend ? `<span class="badge">${nPend}</span>` : ""}</button>`).join("")))
+    $("hbtns").querySelectorAll(".hb").forEach((b) => b.onclick = HB[+b.dataset.h][3]);
   const accs = accounts();
   const bal = accs.filter((a) => !(a.info || {}).credit).reduce((x, a) => x + a.bal, 0);
   const all = accs.reduce((x, a) => x + a.bal, 0);
   const t = todayStats();
   const scr = $("c-scr") ? $("c-scr").value : "";
-  $("cards").innerHTML = `
+  const cardsNew = setHTML($("cards"), `
     <div class="scard" style="background:#6A1B9A" id="c-bal"><div class="h">إجمالي الأرصدة</div><div class="v">${fmt(bal)} ج.م</div>
       <div class="sub" style="color:#FFCDD2">${debtText(iOwe())}</div></div>
     <div class="scard" style="background:#AD1457" id="c-rep"><div class="h">📊 تقرير اليوم</div><div class="v">ربح ${fmt(t.profit)} ج.م</div>
       <div class="sub" style="color:#F8BBD0">مدفوعات ${fmt(Math.round(t.total))} • ${t.count} عملية • عشور ${fmt(Math.round(t.tithe))}</div></div>
     <div class="scard" style="background:#1565C0"><div class="h">📱 سكرينات — اكتب الموديل</div><input id="c-scr" type="search" placeholder="🔎 a12 / A15" autocomplete="off" enterkeyhint="search"></div>
     <div class="scard" style="background:#00838F" id="c-svc"><div class="h">🔧 صيانة / خدمة</div><div class="v" style="font-size:18px">➕ سجّل صيانة</div>
-      <div class="sub" style="color:#B2EBF2">${t.svcN ? `صيانة النهارده: ${t.svcN} • ${fmt(Math.round(t.svcA))} ج.م` : "دوس واكتب المبلغ"}</div></div>`;
-  $("c-scr").value = scr;
+      <div class="sub" style="color:#B2EBF2">${t.svcN ? `صيانة النهارده: ${t.svcN} • ${fmt(Math.round(t.svcA))} ج.م` : "دوس واكتب المبلغ"}</div></div>`);
+  if (cardsNew) $("c-scr").value = scr;
   $("c-bal").onclick = openDebtList;
   $("c-rep").onclick = openDayReport;
   $("c-svc").onclick = openService;
   $("c-scr").onkeydown = (e) => { if (e.key === "Enter" && $("c-scr").value.trim()) { const v = $("c-scr").value.trim(); S.scrQ = v; go("shop", "screens"); } };
   $("acctotal").textContent = `إجمالي كل الحسابات: ${fmt(all)} ج.م`;
   const colors = (AC().colors) || ["#6A1B9A", "#00838F", "#2E7D32", "#AD1457", "#455A64", "#EF6C00", "#1565C0", "#6D4C41", "#00695C", "#C62828"];
-  $("accs").innerHTML = accs.map((a, i) => `<div class="tile" data-a="${a.id}" style="background:${colors[i % colors.length]}"><span>${esc(a.name)}</span><b>${fmt(a.bal)}</b></div>`).join("");
-  $("accs").querySelectorAll(".tile").forEach((el) => el.onclick = () => openAccount(+el.dataset.a));
+  if (setHTML($("accs"), accs.map((a, i) => `<div class="tile" data-a="${a.id}" style="background:${colors[i % colors.length]}"><span>${esc(a.name)}</span><b>${fmt(a.bal)}</b></div>`).join("")))
+    $("accs").querySelectorAll(".tile").forEach((el) => el.onclick = () => openAccount(+el.dataset.a));
   $("q").placeholder = $("s-mode").value === "digits" ? "🔢 اكتب آخر أرقام الخط" : "🔤 اكتب اسم العميل";
   renderLines();
 }
@@ -1026,12 +1074,15 @@ function svcOrder(rows, sort) {
 function renderLines() {
   const host = $("p-lines");
   const cust = (S.snap && S.snap.customers) || [];
-  if (!cust.length) { host.innerHTML = `<div class="empty">لسه مفيش عملاء — افتح البرنامج على الكمبيوتر ومن ⚙ ← 📱 تطبيق الموبايل اعمل دخول.</div>`; return; }
+  if (!cust.length) { setHTML(host, `<div class="empty">لسه مفيش عملاء — افتح البرنامج على الكمبيوتر ومن ⚙ ← 📱 تطبيق الموبايل اعمل دخول.</div>`); return; }
   const q = $("q").value.trim(), mode = $("s-mode").value, sort = $("s-sort").value;
   const qd = q.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g, "");
   const gone = new Set(pendingOps().filter((o) => o.kind === "customer_delete").map((o) => o.payload.id));
+  const paidNow = new Map();      // اتدفع من الموبايل ولسه مستني الكمبيوتر ← يطلع فوق على طول في «الأحدث دفعاً» (بالرقم: النت والأرضي مع بعض)
+  for (const o of pendingOps()) if (o.kind === "pay_bill") { const n = String(o.payload.s_num || "").trim(), t = 1e12 + (Date.parse(o.created_at) || 0); if (n) paidNow.set(n, Math.max(paidNow.get(n) || 0, t)); }
   const edits = new Map(pendingOps().filter((o) => o.kind === "customer_edit").map((o) => [o.payload.id, o.payload]));
-  let rows = cust.filter((c) => !gone.has(c[0])).map((c) => { const e = edits.get(c[0]); return e ? [c[0], e.name, e.s_type, e.s_num, e.amount, c[5], c[6]] : c; });
+  let rows = cust.filter((c) => !gone.has(c[0])).map((c) => { const e = edits.get(c[0]); return e ? [c[0], e.name, e.s_type, e.s_num, e.amount, c[5], c[6]] : c; })
+    .map((c) => { const t = paidNow.get(String(c[3] ?? "").trim()); return t ? [c[0], c[1], c[2], c[3], c[4], c[5], t] : c; });
   if (q) {
     if (mode === "digits" || /^\d+$/.test(qd) && qd.length >= 3 && qd === q.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)))
       rows = rows.filter((c) => String(c[3]).endsWith(qd) || (mode !== "digits" && String(c[3]).includes(qd)));
@@ -1041,7 +1092,7 @@ function renderLines() {
   const lim = S.lineLimit || 60, shown = rows.slice(0, lim);
   const newLocal = pendingOps().filter((o) => o.kind === "add_customer");
   const TYP = (st) => st === "فاتورة أرضي" ? "☎️ أرضي" : st === "باقة إنترنت WE" ? "📶 إنترنت WE" : st === "شحن رصيد" ? "📱 رصيد" : esc(st);
-  host.innerHTML = `<div class="ctable"><div class="chead"><span>م</span><span>اسم العميل • نوع الخدمة</span><span>رقم الخدمة • المبلغ المعتاد</span></div>` +
+  if (!setHTML(host, `<div class="ctable"><div class="chead"><span>م</span><span>اسم العميل • نوع الخدمة</span><span>رقم الخدمة • المبلغ المعتاد</span></div>` +
     newLocal.map((o) => `<div class="crow"><span class="m">⏳</span><span class="nm">${esc(o.payload.name)}<small>${TYP(o.payload.s_type)} • هيتضاف</small></span><span class="num">${esc(o.payload.s_num)}</span></div>`).join("") +
     shown.map((c) => {
       const led = c[5] ? ledgerById(c[5]) : null, debt = led ? ledgerBal(led[0]) : 0;
@@ -1051,7 +1102,7 @@ function renderLines() {
         (led ? `<button class="led2" data-led="${led[0]}">📒</button>` : "") + `</div></div>`;
     }).join("") +
     (rows.length > lim ? `<button class="more" id="b-more">عرض ${Math.min(60, rows.length - lim)} كمان (من ${rows.length})</button>` : "") +
-    (!rows.length ? `<div class="empty">مفيش نتيجة لـ «${esc(q)}»</div>` : "") + `</div>`;
+    (!rows.length ? `<div class="empty">مفيش نتيجة لـ «${esc(q)}»</div>` : "") + `</div>`)) return;      // نفس الصفوف ← الزراير زي ما هي
   host.querySelectorAll("[data-pay]").forEach((b) => b.onclick = () => openPay(+b.dataset.pay));
   host.querySelectorAll("[data-cp]").forEach((b) => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.cp); toast("📋 اتنسخ " + b.dataset.cp); } catch (e) {} });
   host.querySelectorAll("[data-led]").forEach((b) => b.onclick = () => openLedger(+b.dataset.led));
@@ -1187,7 +1238,7 @@ function openPay(cid) {
   let reqTouched = false, shortChoice = null, shortKey = "", ledPick = null;   // shortChoice بيتحدد من الرسالة وقت «✔ تم»
   const pricing = S.snap.pricing;
   // عميل الشكك: المربوط، أو نفس الاسم بالظبط، أو اختيار
-  const ledger = ledgerView();      // بالأسماء بعد أي تعديل لسه مستني الكمبيوتر
+  const ledger = ledgerAll();      // بالأسماء بعد أي تعديل لسه مستني الكمبيوتر
   const exact = ledger.filter((l) => normAr(l[1]) === normAr(name) || (l[2] && normAr(l[2]) === normAr(name))).sort((a, b) => a[3] - b[3]);
   const linked = ledId && ledgerById(ledId);
   ledPick = linked ? linked[0] : exact.length ? exact[0][0] : ledAuto(name, null);
@@ -1236,7 +1287,7 @@ function openPay(cid) {
           .concat(cands.filter((l) => l[0] !== (linked && linked[0]) && !exact.some((e) => e[0] === l[0]))).slice(0, 6);
         $("f-led").innerHTML = `<div class="sect">${over > 0 ? "يتخصم من دين مين؟" : "الشكك على مين؟"}</div><div class="choices">` +
           opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}${l[2] ? " «" + esc(l[2]) + "»" : ""}` +
-            `<small>${l[4] > 0.005 ? "عليه " + fmt(l[4]) : l[4] < -0.005 ? "ليه " + fmt(-l[4]) : "حسابه خالص"}${l[3] ? " • مؤرشف" : ""}</small></button>`).join("") +
+            `<small>${ledgerBal(l[0]) > 0.005 ? "عليه " + fmt(ledgerBal(l[0])) : ledgerBal(l[0]) < -0.005 ? "ليه " + fmt(-ledgerBal(l[0])) : "حسابه خالص"}${l[3] ? " • مؤرشف" : ""}</small></button>`).join("") +
           ledNewBtn(name, ledPick, opts.length) + `</div>`;
         $("f-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = ledVal(b.dataset.l); update(); });
       }
@@ -1292,12 +1343,18 @@ function ledPendRow(o) {
   const r = (type, kind2, amount, notes) => (+amount > 0.004 ? { at: o.created_at, date: o.kind === "ledger_tx" ? p.date || null : null, status: o.status, type, kind2, amount: r2(amount), notes } : null);
   if (o.kind === "ledger_tx") return r(p.type, p.kind2, p.amount, p.notes || "");
   if (!p.ledger_id && !p.ledger_new) return null;
-  if (o.kind === "pay_bill") return p.over_ledger > 0 ? r("عليه", "pay", p.over_ledger, `زيادة فاتورة ${p.s_type || ""} ${p.s_num || ""}`.trim())
-    : r("له", "debt", p.debt, `باقي فاتورة ${p.s_type || ""} ${p.s_num || ""}`.trim());   // تسديد خط بالشكك
-  if (o.kind === "sale") return r("له", "debt", p.debt, "باقي فاتورة مخزن");
+  const fa = (x) => { x = +x || 0; return Number.isInteger(x) ? String(x) : x.toFixed(2); };
+  // 23 ديسمبر (عماد): «باقة نت» على طول، و«باقي» بس لو العميل دفع جزء — نفس بيان الكمبيوتر بالظبط (record_bill_payment)
+  if (o.kind === "pay_bill") {
+    const over = p.over_ledger > 0;
+    const n = `${!over && +p.paid > 0 ? "باقي " : ""}${p.s_type === "باقة إنترنت WE" ? "باقة نت" : p.s_type || ""} - رقم ${p.s_num || ""} - فاتورة ${fa(p.bill)} ج.م`
+      + (+p.discount > 0 ? ` - خصم ${fa(p.discount)} ج.م` : "") + (over ? ` - زيادة: المطلوب ${fa(r2((+p.required || 0) - (+p.discount || 0)))} ودفع ${fa(p.paid)}` : "");
+    return over ? r("عليه", "pay", p.over_ledger, n) : r("له", "debt", p.debt, n);
+  }
+  if (o.kind === "sale") return r("له", "debt", p.debt, `${+p.paid > 0 ? "باقي " : ""}فاتورة مخزن`);
   if (o.kind === "service") return r("له", "debt", p.paid === null || p.paid === undefined ? 0 : (+p.price || 0) - p.paid, `🔧 ${p.name || "صيانة"}`);
   if (o.kind === "account_op") {     // 20 ديسمبر (عماد): نفس البيان اللي الكمبيوتر بيكتبه في الدفتر بالظبط (apply_account_operation) — مش «باقي فودافون كاش»
-    const an = accNameOf(p.acc_id), fa = (x) => { x = +x || 0; return Number.isInteger(x) ? String(x) : x.toFixed(2); };
+    const an = accNameOf(p.acc_id);
     if (p.mode === "add") return r("عليه", "pay", p.carry, `رصيد له عندنا: وصلنا ${fa(p.amount)} ج.م على ${an}، واصل له ${fa(p.delivered)} ج.م`
       + (+p.commission > 0 ? (p.comm_cash ? `، العمولة ${fa(p.commission)} ج.م اتدفعت كاش` : `، عمولة ${fa(p.commission)} ج.م`) : ""));
     if (p.over_ledger > 0) return r("عليه", "pay", p.over_ledger, `${an} - زيادة من عملية: المطلوب ${fa(r2((+p.required || 0) - (+p.discount || 0)))} ج.م ودفع ${fa(p.paid)} ج.م`);
@@ -1316,7 +1373,10 @@ function ledIds(id, seen) {
   }
   return [...seen];
 }
-function ledPend(id) { const ids = ledIds(id); return pendingOps().filter((o) => ids.includes((o.payload || {}).ledger_id)).map(ledPendRow).filter(Boolean); }
+function ledPend(id) {
+  if (id < 0) { const k = (NEW_LED[-id - 1] || {}).k; return pendingOps().filter((o) => normAr(newLedName(o)) === k).map(ledPendRow).filter(Boolean); }
+  const ids = ledIds(id); return pendingOps().filter((o) => ids.includes((o.payload || {}).ledger_id)).map(ledPendRow).filter(Boolean);
+}
 function ledHist(id) {      // معاملات الحساب من الدفتر (+ الحسابات اللي بتتدمج فيه) بنفس ترتيب ledger_history (الأحدث فوق)
   const all = (S.snap && S.snap.ledger_tx) || {}, ids = ledIds(id);
   const h = [].concat(...ids.map((x) => all[String(x)] || []));
@@ -1336,7 +1396,7 @@ function ledMsg(op) {
   const p = op.payload || {}, sgn = x.type === "له" ? x.amount : -x.amount;
   const lid = p.ledger_id || (p.ledger_new ? (ledgerExact(p.ledger_new) || [])[0] : null);
   const who = (lid && ledgerById(lid) ? ledgerById(lid)[1] : "") || p.ledger_new || p.name || p.customer || "";
-  const b = lid ? r2(ledgerBal(lid) + (p.ledger_id ? 0 : sgn)) : r2(sgn);
+  const b = lid ? r2(ledgerBal(lid) + (p.ledger_id || lid < 0 ? 0 : sgn)) : r2(sgn);
   const after = b > 0.005 ? `رصيده دلوقتي: عليه ${fmt(b)} ج.م` : b < -0.005 ? `رصيده دلوقتي: ليه عندك ${fmt(-b)} ج.م` : "رصيده دلوقتي: خالص (صفر)";
   return "\n" + (x.type === "عليه" ? `📒 اتسجّل في دفتر الشكك: ${fmt(x.amount)} ج.م «واصل» لـ (${who})` : `📒 ✔ تم ترحيل ${fmt(x.amount)} ج.م إلى (${who}) في دفتر الشكك`) + "\n" + after;
 }
@@ -1366,6 +1426,8 @@ function ledgerView() {
 }
 // نفس name_matches في برنامج الشكك: كل كلمة لازم تبقى في الاسم أو الشهرة (بأي ترتيب)
 function ledMatch(q, l) { const tk = normAr(q).split(" ").filter(Boolean); if (!tk.length) return true; const hay = [l[1], l[2]].filter(Boolean).map(normAr).join(" "); return tk.every((t) => hay.includes(t)); }
+// خانات البحث بس = search_matches في برنامج الشكك (23 ديسمبر): المسافات ما بتفرقش («جادالله» = «جاد الله»)
+function ledSearch(q, l) { const hay = [l[1], l[2]].filter(Boolean).map((x) => normAr(x).replace(/ /g, "")).join(" "); return normAr(q).split(" ").filter(Boolean).every((t) => hay.includes(t)); }
 // نفس find_merge_candidates: التطابق التام (بأي ترتيب كلمات) الأول، ولو مفيش فالأسماء القريبة
 function mergeCands(id, name) {
   const rows = ledgerView().filter((l) => l[0] !== id);
@@ -1384,7 +1446,7 @@ function renderLedger() {
   $("q2").placeholder = arch ? "🔍 بحث في الأرشيف بالاسم أو الشهرة..." : "🔍 بحث بالاسم أو اسم الشهرة (اضغط هنا للبحث)...";
   $("q2").style.borderColor = arch ? "#c0392b" : "#27ae60";      // زي خانة البحث في كل نافذة على الكمبيوتر
   const srt = +(LS.get("led_sort", 0) || 0);
-  let rows = all.filter((l) => (arch ? l[3] : !l[3]) && ledMatch(qraw, l)).map((l) => [l, ledgerBal(l[0])]);
+  let rows = all.filter((l) => (arch ? l[3] : !l[3]) && ledSearch(qraw, l)).map((l) => [l, ledgerBal(l[0])]);
   if (arch) rows.sort((a, b) => b[0][0] - a[0][0]);
   else {
     if (srt === 1) rows.sort((a, b) => (a[0][1] || "").localeCompare(b[0][1] || "", "ar"));
@@ -1395,13 +1457,11 @@ function renderLedger() {
   }
   const total = all.filter((l) => !l[3]).reduce((a, l) => a + Math.max(0, ledgerBal(l[0])), 0);
   // عملاء جداد لسه بيتضافوا: «➕ عميل جديد» من الدفتر، أو عملية فيها شكك على «➕ عميل جديد باسم…» (تسديد/خصم/إضافة رصيد/بيع/صيانة)
-  const newOnes = pendingOps().filter((o) => (o.kind === "ledger_tx" && !o.payload.ledger_id) || o.kind === "ledger_customer_add" ||
-    (o.payload && o.payload.ledger_new && !o.payload.ledger_id && ledPendRow(o)));
-  const newName = (o) => o.payload.new_name || o.payload.ledger_new || o.payload.name;
-  const newAmt = (o) => { const r = ledPendRow(o); return r ? (r.type === "له" ? fmt(r.amount) : "-" + fmt(r.amount)) : ""; };
+  // سطر واحد لكل اسم (كان سطر لكل عملية فالاسم الواحد بيبان منفصل)
+  const newOnes = arch ? [] : pendNewLed().filter((l) => ledSearch(qraw, l));
   let nf = "";
-  if (qraw && !rows.length && !arch) {
-    const inArch = all.filter((l) => l[3] && ledMatch(qraw, l)).map((l) => l[1]);
+  if (qraw && !rows.length && !newOnes.length && !arch) {
+    const inArch = all.filter((l) => l[3] && ledSearch(qraw, l)).map((l) => l[1]);
     nf = `<div class="nfbar"><b>${inArch.length ? "مش موجود في الدفتر الرئيسي، بس موجود في الأرشيف: " + esc(inArch.slice(0, 3).join("، ")) : `«${esc(qraw)}» مش موجود في الدفتر ولا في الأرشيف.`}</b>
       <div class="r2" style="margin-top:7px"><button class="lb blue" id="nf-add">➕ إضافة «${esc(qraw)}» للدفتر</button>${inArch.length ? `<button class="lb purple" id="nf-arch">📁 فتح الأرشيف</button>` : ""}</div></div>`;
   }
@@ -1414,7 +1474,7 @@ function renderLedger() {
     (arch ? ["اسم العميل", "إجمالي المديونية", "اسم الشهرة", "رقم الموبايل", "رقم الواتساب", "حذف"]
           : ["اسم العميل", "إجمالي المديونية", "اسم الشهرة", "رقم الموبايل", "رقم الواتساب", "ارشفة", "واتساب", "طباعة", "تعديل", "مفضلة"]).map((h) => `<th>${h}</th>`).join("") +
     `</tr></thead><tbody>` +
-    (arch ? "" : newOnes.map((o) => `<tr style="opacity:.6"><td class="ln">⏳ ${esc(newName(o))}</td><td class="ld">${newAmt(o)}</td><td class="lk" colspan="8" style="text-align:right;color:#7f8c8d">هيتضاف لما الكمبيوتر يسجّل</td></tr>`).join("")) +
+    newOnes.map((l) => `<tr style="opacity:.6"><td class="ln">⏳ ${esc(l[1])}</td><td class="ld">${Math.round(l[4])}</td><td class="lk" colspan="8" style="text-align:right;color:#7f8c8d">هيتضاف لما الكمبيوتر يسجّل</td></tr>`).join("") +
     rows.slice(0, S.ledLimit || 120).map(([l, b]) => {
       const pm = ledPend(l[0]);      // ⏳ فيه حركة من الموبايل لسه بتتسجل على الكمبيوتر
       const wa = (l[6] || "").trim();
@@ -1577,6 +1637,8 @@ function askShort(req, paid, ledLabel, backLabel, over, overLedLabel) {
 function nameSugList() {
   const sn = S.snap || {}, seen = new Set(), out = [];
   const add = (n) => { const k = normAr(n); if (k && !seen.has(k)) { seen.add(k); out.push(String(n).trim()); } };
+  for (const o of pendingOps()) { const p = o.payload || {};      // أي اسم اتكتب من الموبايل ولسه الكمبيوتر ما سجّلهوش — الأول
+    add(newLedName(o)); if (["account_op", "pay_bill", "add_customer"].includes(o.kind)) add(p.name); add(p.customer); }
   (sn.customers || []).forEach((c) => add(c[1]));
   (sn.names || []).forEach(add);
   (sn.ledger || []).forEach((l) => { add(l[1]); add(l[2]); });
@@ -1738,9 +1800,14 @@ const AC = () => (S.snap && S.snap.pricing && S.snap.pricing.acc) || { cash_smal
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
 const roundStep = (v, step) => Math.floor(r6(v / step) + 0.5) * step;
 const vcashFee = (a) => Math.max(5, Math.ceil(r6(a * 0.01 / 5)) * 5);
+// 23 ديسمبر (عماد: «1001 خليها ع الزبون 1010 مش 1011»): نفس pound_excess / total_with_comm / comm_of_total في main.py
+const poundExcess = (a) => { const r = r2(a % 5); return r > 0 && r <= 2 && a > 5 ? r : 0; };
+const round5 = (v) => r2(((v % 5) + 5) % 5) % 5 === 0;
+const totalWithComm = (base, c) => { const ex = poundExcess(base); return r2(ex && c > 0 && round5(c) ? base - ex + c : base + c); };
+const commOfTotal = (base, total) => { const c = r2(total - base + poundExcess(base)); return c > 0 && round5(c) ? c : r2(total - base); };
 function customerPrice(rule, a) {
   const [rate, step, kind] = rule;
-  if (kind === "vcash") return a + vcashFee(a);
+  if (kind === "vcash") { const clean = r2(a - poundExcess(a)); return clean + vcashFee(clean); }
   if (kind === "cash" && a < AC().cash_small_limit) return roundStep(r6(a + AC().cash_small_fee), 5);
   return roundStep(r6(a * rate), step);
 }
@@ -1757,7 +1824,7 @@ function addSplit(A, W, C, cc) {   // نفس AccountOpDialog._add_split
 }
 function ledgerChoices(name, picked) {   // اختيار عميل الشكك (نفس شاشة التسديد)
   // 20 ديسمبر (عماد — «مها عنكوش»): كانت بتدوّر في الأسماء القديمة، فالعميل اللي اسمه اتعدّل ولسه مستني الكمبيوتر ما كانش بيتلاقي
-  const ledger = ledgerView();
+  const ledger = ledgerAll();
   const c = ledger.map((l) => [Math.max(nameScore(name, l[1]), nameScore(name, l[2] || "")), l]).filter((x) => x[0] > 0)
     .sort((a, b) => b[0] - a[0] || a[1][3] - b[1][3]).slice(0, 6).map((x) => x[1]);
   if (picked && !c.some((l) => l[0] === picked)) { const pl = ledgerById(picked); if (pl) c.unshift(pl); }
@@ -1770,7 +1837,7 @@ const LED_NEW = "new";
 const ledVal = (v) => v === LED_NEW ? LED_NEW : v ? +v : null;
 function ledgerExact(name) {
   const n = normAr(name || ""); if (!n) return null;
-  const ex = ledgerView().filter((l) => normAr(l[1]) === n || (l[2] && normAr(l[2]) === n)).sort((a, b) => a[3] - b[3]);
+  const ex = ledgerAll().filter((l) => normAr(l[1]) === n || (l[2] && normAr(l[2]) === n)).sort((a, b) => a[3] - b[3]);
   return ex[0] || null;
 }
 function ledAuto(name, cur) {
@@ -1785,7 +1852,8 @@ function ledNewBtn(name, ledPick, hasOpts) {
   if (!name || ledgerExact(name)) return "";
   return `<button class="choice ${ledPick === LED_NEW ? "on" : ""}" data-l="new">➕ عميل جديد باسم: ${esc(name)}<small>${hasOpts ? "مش واحد من دول — " : "مش موجود في دفتر الشكك — "}هيتضاف في الدفتر ويترحّل عليه</small></button>`;
 }
-function ledFields(pick, name) { return pick === LED_NEW ? { ledger_id: null, ledger_new: (name || "").trim() } : { ledger_id: typeof pick === "number" ? pick : null }; }
+function ledFields(pick, name) { if (pick < 0) return { ledger_id: null, ledger_new: ledgerById(pick)[1] };      // عميل جديد لسه مستني الكمبيوتر
+  return pick === LED_NEW ? { ledger_id: null, ledger_new: (name || "").trim() } : { ledger_id: typeof pick === "number" ? pick : null }; }
 const LED_ASK = "⚠️ اختار العميل من الدفتر أو «➕ عميل جديد» عشان الشكك يترحّل";
 function openAccount(aid) {
   // ===== نفس AccountOpDialog في الكمبيوتر: ➖ خصم رصيد / ➕ إضافة رصيد / 🔁 تحويل لحساب آخر =====
@@ -1862,9 +1930,9 @@ function openAccount(aid) {
       const base = bm && A > 0 ? A : D;
       // 20 ديسمبر (عماد: «عايز أقف في الخانة وأكتب على طول»): العمولة والمفروض المحسوبين باهتين (placeholder) — اللي مكتوب بس هو اللي بإيدك
       const C = v("d-comm"), E = v("d-exp");
-      let sug = P && base ? r2(P - base) : null, showSug = sug > 0.004;
-      if (P && C !== null && !isNaN(C) && base && base + C > 0) P = r2(base + C);   // بالسالب مسموح (سامحته ← خسارة)
-      else if (P && C === null && E > 0) { P = r2(E); sug = base ? r2(E - base) : null; showSug = sug !== null; }   // «المفروض» مكتوب ← العمولة = المفروض − المبلغ
+      let sug = P && base ? commOfTotal(base, P) : null, showSug = sug > 0.004;
+      if (P && C !== null && !isNaN(C) && base && base + C > 0) P = totalWithComm(base, C);   // بالسالب مسموح (سامحته ← خسارة)
+      else if (P && C === null && E > 0) { P = r2(E); sug = base ? commOfTotal(base, E) : null; showSug = sug !== null; }   // «المفروض» مكتوب ← العمولة = المفروض − المبلغ
       ph("d-comm", showSug ? `العمولة  ${fmt(sug)}` : "العمولة");
       ph("d-exp", P ? `المفروض  ${fmt(P)}` : "المفروض");
       const R = v("d-paid");
@@ -3525,7 +3593,7 @@ function openLogEdit(r) {
     const needLed = Math.abs(pdiff) >= 0.005 || (ptx && discSim().fd > 0.004);
     $("g-led").classList.toggle("hidden", !needLed);
     if (needLed) {
-      const opts = ledgerChoices(nm, ledPick);
+      const opts = ledgerChoices(nm, ledPick).filter((l) => l[0] > 0);
       $("g-led").innerHTML = `<div class="sect">على مين في الدفتر؟</div><div class="choices">` + opts.map((l) => `<button class="choice ${ledPick === l[0] ? "on" : ""}" data-l="${l[0]}">📒 ${esc(l[1])}<small>${balHtml(ledgerBal(l[0]))}</small></button>`).join("") +
         `<button class="choice ${ledPick === null ? "on" : ""}" data-l="">💻 بالاسم (الكمبيوتر يدوّر)</button></div>`;
       $("g-led").querySelectorAll(".choice").forEach((b) => b.onclick = () => { ledPick = b.dataset.l ? +b.dataset.l : null; upd(); });
@@ -3870,10 +3938,10 @@ $("login-form").onsubmit = async (e) => {
 $("lock-go").onclick = bioUnlock;
 $("lock-pw").onclick = () => { LS.del("bio"); api.logout(); showLogin(); };
 $("b-refresh").onclick = () => { $("b-refresh").textContent = "…"; refresh().then(() => $("b-refresh").textContent = "⟳"); };
-// زي الكمبيوتر (SEARCH_DELAY_MS): الجدول بيتحدّث بعد ما يبطّل كتابة بربع ثانية، مش مع كل حرف
+// زي الكمبيوتر (SEARCH_DELAY_MS): الجدول بيتحدّث أول ما يبطّل كتابة (40 ملي ثانية)، مش مع كل حرف
 let qTimer = null;
-$("q").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.lineLimit = 60; renderLines(); }, 250); };
-$("q2").oninput = () => (S.tab === "ledger" ? renderLedger() : renderShop());
+$("q").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.lineLimit = 60; renderLines(); }, 40); };
+$("q2").oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { if (S.tab === "ledger") renderLedger(); else if (S.tab === "shop") renderShop(); }, 40); };
 $("s-mode").onchange = () => { $("q").value = ""; renderHome(); $("q").focus(); };
 $("s-sort").onchange = () => renderLines();
 $("b-back").onclick = () => history.back();
@@ -3889,6 +3957,7 @@ $("ac-save").onclick = () => {
 
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 (function start() {
+  history.scrollRestoration = "manual";      // المتصفح ما يرجّعش مكان قديم فوق مكاننا (بترجع auto بعد أول رسمة)
   const { url, key } = cfg();
   if (!url || !key) { show("v-setup"); return; }
   if (!api.sess) { showLogin(); return; }
